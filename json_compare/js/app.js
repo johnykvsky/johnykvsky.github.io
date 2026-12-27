@@ -1,6 +1,10 @@
 (function () {
   "use strict";
 
+  // Longest-common-subsequence table size limit for arrays; past it, items are
+  // compared by position.
+  var maxAlignCells = 1000000;
+
   var leftInput = ToolKit.$("leftInput");
   var rightInput = ToolKit.$("rightInput");
   var leftStatus = ToolKit.$("leftStatus");
@@ -16,272 +20,213 @@
     changes: ""
   };
 
-  function parseInput(value) {
-    if (value.trim() === "") {
-      return { ok: false, empty: true, error: "Empty input" };
-    }
-
-    try {
-      return { ok: true, value: JSON.parse(value) };
-    } catch (error) {
-      return { ok: false, empty: false, error: error.message };
-    }
+  // Last value wins for duplicate keys, as in JSON.parse.
+  function entriesByKey(node) {
+    return new Map(node.entries.map(function (entry) {
+      return [entry.key, entry.value];
+    }));
   }
 
-  function typeOf(value) {
-    if (value === null) {
-      return "null";
+  function compareDocuments(leftRoot, rightRoot) {
+    var changes = [];
+    var marks = new Map();
+    var signatures = new Map();
+
+    // Equal values have equal signatures, whatever their key order or number style.
+    function signature(node) {
+      var result = signatures.get(node);
+      var values;
+
+      if (result !== undefined) {
+        return result;
+      }
+
+      if (node.type === "object") {
+        values = entriesByKey(node);
+        result = "{" + Array.from(values.keys()).sort().map(function (key) {
+          return JSON.stringify(key) + ":" + signature(values.get(key));
+        }).join(",") + "}";
+      } else if (node.type === "array") {
+        result = "[" + node.items.map(signature).join(",") + "]";
+      } else {
+        result = node.type === "number" ? ToolJson.canonicalNumber(node.raw) : JSON.stringify(node.value);
+      }
+
+      signatures.set(node, result);
+      return result;
     }
-    if (Array.isArray(value)) {
-      return "array";
-    }
-    return typeof value;
-  }
 
-  function isPlainObject(value) {
-    return Object.prototype.toString.call(value) === "[object Object]";
-  }
-
-  function sortKeys(value) {
-    if (Array.isArray(value)) {
-      return value.map(sortKeys);
-    }
-
-    if (!isPlainObject(value)) {
-      return value;
-    }
-
-    return Object.keys(value).sort().reduce(function (sorted, key) {
-      sorted[key] = sortKeys(value[key]);
-      return sorted;
-    }, {});
-  }
-
-  function stableStringify(value) {
-    return JSON.stringify(sortKeys(value));
-  }
-
-  function valuesEqual(left, right) {
-    return stableStringify(left) === stableStringify(right);
-  }
-
-  function joinPath(base, part) {
-    if (typeof part === "number") {
-      return base + "[" + part + "]";
-    }
-    if (base === "$") {
-      return "$." + part;
-    }
-    return base + "." + part;
-  }
-
-  function compareValues(left, right, path, changes) {
-    var leftType = typeOf(left);
-    var rightType = typeOf(right);
-
-    if (leftType !== rightType) {
-      changes.push({
-        type: "changed",
-        path: path,
-        before: left,
-        after: right
+    function markTree(node, state) {
+      marks.set(node, state);
+      (node.items || []).forEach(function (item) {
+        markTree(item, state);
       });
-      return;
-    }
-
-    if (leftType === "array") {
-      compareArrays(left, right, path, changes);
-      return;
-    }
-
-    if (leftType === "object") {
-      compareObjects(left, right, path, changes);
-      return;
-    }
-
-    if (left !== right) {
-      changes.push({
-        type: "changed",
-        path: path,
-        before: left,
-        after: right
+      (node.entries || []).forEach(function (entry) {
+        markTree(entry.value, state);
       });
     }
-  }
 
-  function compareArrays(left, right, path, changes) {
-    var maxLength = Math.max(left.length, right.length);
-
-    for (var i = 0; i < maxLength; i += 1) {
-      var itemPath = joinPath(path, i);
-
-      if (i >= left.length) {
-        changes.push({ type: "added", path: itemPath, after: right[i] });
-      } else if (i >= right.length) {
-        changes.push({ type: "removed", path: itemPath, before: left[i] });
-      } else {
-        compareValues(left[i], right[i], itemPath, changes);
-      }
+    function add(node, path) {
+      changes.push({ type: "added", path: path, after: node });
+      markTree(node, "added");
     }
-  }
 
-  function compareObjects(left, right, path, changes) {
-    var keys = {};
+    function remove(node, path) {
+      changes.push({ type: "removed", path: path, before: node });
+      markTree(node, "removed");
+    }
 
-    Object.keys(left).forEach(function (key) {
-      keys[key] = true;
-    });
-    Object.keys(right).forEach(function (key) {
-      keys[key] = true;
-    });
-
-    Object.keys(keys).sort().forEach(function (key) {
-      var itemPath = joinPath(path, key);
-      var leftHasKey = Object.prototype.hasOwnProperty.call(left, key);
-      var rightHasKey = Object.prototype.hasOwnProperty.call(right, key);
-
-      if (!leftHasKey) {
-        changes.push({ type: "added", path: itemPath, after: right[key] });
-      } else if (!rightHasKey) {
-        changes.push({ type: "removed", path: itemPath, before: left[key] });
-      } else {
-        compareValues(left[key], right[key], itemPath, changes);
+    function compareNodes(left, right, leftPath, rightPath) {
+      if (signature(left) === signature(right)) {
+        return;
       }
-    });
-  }
 
-  function buildPathStatus(changes, side) {
-    return changes.reduce(function (status, change) {
-      if (side === "left" && change.type === "added") {
-        return status;
-      }
-      if (side === "right" && change.type === "removed") {
-        return status;
-      }
-      status[change.path] = change.type;
-      return status;
-    }, {});
-  }
-
-  function markContainerPaths(status) {
-    var expanded = {};
-
-    Object.keys(status).forEach(function (path) {
-      expanded[path] = status[path];
-
-      while (path.lastIndexOf(".") > 0 || path.lastIndexOf("[") > 0) {
-        var dotIndex = path.lastIndexOf(".");
-        var bracketIndex = path.lastIndexOf("[");
-        var cutIndex = Math.max(dotIndex, bracketIndex);
-
-        if (cutIndex <= 0) {
-          break;
-        }
-
-        path = path.slice(0, cutIndex);
-        if (!expanded[path]) {
-          expanded[path] = "changed";
-        }
-      }
-    });
-
-    return expanded;
-  }
-
-  function renderJson(value, status) {
-    var formatted = JSON.stringify(value, null, 2);
-    var lines = formatted.split("\n");
-    var paths = collectLinePaths(value);
-    var expandedStatus = markContainerPaths(status);
-
-    return lines.map(function (line, index) {
-      var path = paths[index] || "$";
-      var state = expandedStatus[path] || "";
-      return '<span class="json-line ' + state + '">' + highlightLine(line) + "</span>";
-    }).join("");
-  }
-
-  function collectLinePaths(value) {
-    var paths = [];
-
-    function walk(node, path) {
-      var nodeType = typeOf(node);
-      paths.push(path);
-
-      if (nodeType === "array") {
-        node.forEach(function (item, index) {
-          walk(item, joinPath(path, index));
-        });
-        if (node.length > 0) {
-          paths.push(path);
+      if (left.type === right.type && (left.type === "object" || left.type === "array")) {
+        marks.set(left, "contains");
+        marks.set(right, "contains");
+        if (left.type === "object") {
+          compareObjects(left, right, leftPath, rightPath);
+        } else {
+          compareArrays(left.items, right.items, leftPath, rightPath);
         }
         return;
       }
 
-      if (nodeType === "object") {
-        Object.keys(node).forEach(function (key) {
-          walk(node[key], joinPath(path, key));
-        });
-        if (Object.keys(node).length > 0) {
-          paths.push(path);
+      changes.push({ type: "changed", path: leftPath, newPath: rightPath, before: left, after: right });
+      markTree(left, "changed");
+      markTree(right, "changed");
+    }
+
+    function compareObjects(left, right, leftPath, rightPath) {
+      var leftValues = entriesByKey(left);
+      var rightValues = entriesByKey(right);
+      var keys = new Set(Array.from(leftValues.keys()).concat(Array.from(rightValues.keys())));
+
+      Array.from(keys).sort().forEach(function (key) {
+        if (!leftValues.has(key)) {
+          add(rightValues.get(key), ToolJson.appendPath(rightPath, key));
+        } else if (!rightValues.has(key)) {
+          remove(leftValues.get(key), ToolJson.appendPath(leftPath, key));
+        } else {
+          compareNodes(
+            leftValues.get(key),
+            rightValues.get(key),
+            ToolJson.appendPath(leftPath, key),
+            ToolJson.appendPath(rightPath, key)
+          );
+        }
+      });
+    }
+
+    // Items between two matches are paired up in order; leftovers were added or removed.
+    function compareArrays(left, right, leftPath, rightPath) {
+      var leftStart = 0;
+      var rightStart = 0;
+
+      function closeGap(leftEnd, rightEnd) {
+        while (leftStart < leftEnd || rightStart < rightEnd) {
+          if (leftStart >= leftEnd) {
+            add(right[rightStart], ToolJson.appendPath(rightPath, rightStart));
+          } else if (rightStart >= rightEnd) {
+            remove(left[leftStart], ToolJson.appendPath(leftPath, leftStart));
+          } else {
+            compareNodes(
+              left[leftStart],
+              right[rightStart],
+              ToolJson.appendPath(leftPath, leftStart),
+              ToolJson.appendPath(rightPath, rightStart)
+            );
+          }
+          leftStart = Math.min(leftStart + 1, leftEnd);
+          rightStart = Math.min(rightStart + 1, rightEnd);
+        }
+      }
+
+      matchItems(left.map(signature), right.map(signature)).forEach(function (match) {
+        closeGap(match[0], match[1]);
+        leftStart = match[0] + 1;
+        rightStart = match[1] + 1;
+      });
+      closeGap(left.length, right.length);
+    }
+
+    compareNodes(leftRoot, rightRoot, "$", "$");
+    return { changes: changes, marks: marks };
+  }
+
+  // Index pairs of a longest common subsequence.
+  function matchItems(left, right) {
+    var matches = [];
+    var tail = [];
+    var start = 0;
+    var leftEnd = left.length;
+    var rightEnd = right.length;
+    var width;
+    var table;
+    var i;
+    var j;
+
+    while (start < leftEnd && start < rightEnd && left[start] === right[start]) {
+      matches.push([start, start]);
+      start += 1;
+    }
+    while (leftEnd > start && rightEnd > start && left[leftEnd - 1] === right[rightEnd - 1]) {
+      leftEnd -= 1;
+      rightEnd -= 1;
+      tail.unshift([leftEnd, rightEnd]);
+    }
+
+    if ((leftEnd - start) * (rightEnd - start) <= maxAlignCells) {
+      width = rightEnd - start + 1;
+      table = new Uint32Array((leftEnd - start + 1) * width);
+
+      for (i = leftEnd - 1; i >= start; i -= 1) {
+        for (j = rightEnd - 1; j >= start; j -= 1) {
+          table[(i - start) * width + j - start] = left[i] === right[j]
+            ? table[(i - start + 1) * width + j - start + 1] + 1
+            : Math.max(table[(i - start + 1) * width + j - start], table[(i - start) * width + j - start + 1]);
+        }
+      }
+
+      i = start;
+      j = start;
+      while (i < leftEnd && j < rightEnd) {
+        if (left[i] === right[j]) {
+          matches.push([i, j]);
+          i += 1;
+          j += 1;
+        } else if (table[(i - start + 1) * width + j - start] >= table[(i - start) * width + j - start + 1]) {
+          i += 1;
+        } else {
+          j += 1;
         }
       }
     }
 
-    walk(value, "$");
-    return paths;
+    return matches.concat(tail);
   }
 
-  function highlightLine(line) {
-    var escaped = ToolKit.escapeHtml(line);
-    return escaped.replace(/("(?:\\.|[^"\\])*")(\s*:)?|\b(true|false|null)\b|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/g, function (match, stringPart, colonPart) {
-      if (stringPart) {
-        if (colonPart) {
-          return '<span class="key">' + stringPart + "</span>" + colonPart;
-        }
-        return '<span class="string">' + stringPart + "</span>";
-      }
-      if (match === "true" || match === "false") {
-        return '<span class="boolean">' + match + "</span>";
-      }
-      if (match === "null") {
-        return '<span class="null">' + match + "</span>";
-      }
-      return '<span class="number">' + match + "</span>";
-    });
-  }
-
-  function setSummary(state, text) {
-    ToolKit.setStatus(summary, state, text);
-  }
-
-  function renderChanges(changes) {
-    if (changes.length === 0) {
-      changesList.innerHTML = "";
-      lastRendered.changes = "";
-      return;
-    }
-
-    changesList.innerHTML = changes.map(function (change) {
-      return [
-        "<li>",
-        '<span class="badge ' + change.type + '">' + change.type + "</span>",
-        '<span class="change-path">' + ToolKit.escapeHtml(formatChange(change)) + "</span>",
-        "</li>"
-      ].join("");
+  function renderJson(root, marks) {
+    return ToolJson.toLines(root).map(function (line) {
+      return '<span class="json-line ' + (marks.get(line.node) || "") + '">' + line.html + "</span>";
     }).join("");
-
-    lastRendered.changes = changes.map(formatChange).join("\n");
   }
 
   function formatChange(change) {
     if (change.type === "added") {
-      return change.path + " added: " + JSON.stringify(change.after);
+      return change.path + " added: " + ToolJson.minify(change.after);
     }
     if (change.type === "removed") {
-      return change.path + " removed: " + JSON.stringify(change.before);
+      return change.path + " removed: " + ToolJson.minify(change.before);
     }
-    return change.path + " changed: " + JSON.stringify(change.before) + " -> " + JSON.stringify(change.after);
+    return [
+      change.path,
+      change.newPath === change.path ? "" : " (now " + change.newPath + ")",
+      " changed: ",
+      ToolJson.minify(change.before),
+      " -> ",
+      ToolJson.minify(change.after)
+    ].join("");
   }
 
   function countByType(changes, type) {
@@ -290,9 +235,21 @@
     }).length;
   }
 
+  function updateParseStatus(element, result, label) {
+    if (!result.ok) {
+      ToolKit.setStatus(element, result.empty ? "neutral" : "error", label + (result.empty ? " is empty." : " is invalid: " + result.error));
+    } else if (result.duplicates.length > 0) {
+      ToolKit.setStatus(element, "warning", label + " has duplicate keys; the last value is compared: " + result.duplicates.join(", "));
+    } else {
+      ToolKit.setStatus(element, "ok", label + " is valid.");
+    }
+  }
+
   function render() {
-    var left = parseInput(leftInput.value);
-    var right = parseInput(rightInput.value);
+    var left = ToolJson.parse(leftInput.value);
+    var right = ToolJson.parse(rightInput.value);
+    var result;
+    var changes;
 
     leftOutput.innerHTML = "";
     rightOutput.innerHTML = "";
@@ -306,62 +263,45 @@
 
     if (!left.ok || !right.ok) {
       if (left.empty && right.empty) {
-        setSummary("neutral", "Paste JSON into both panels to compare.");
+        ToolKit.setStatus(summary, "neutral", "Paste JSON into both panels to compare.");
       } else {
-        setSummary("error", "Fix invalid or missing JSON before comparing.");
+        ToolKit.setStatus(summary, "error", "Fix invalid or missing JSON before comparing.");
       }
       return;
     }
 
-    var changes = [];
-    compareValues(left.value, right.value, "$", changes);
+    result = compareDocuments(left.value, right.value);
+    changes = result.changes;
 
-    var leftStatusByPath = buildPathStatus(changes, "left");
-    var rightStatusByPath = buildPathStatus(changes, "right");
-
-    lastRendered.left = JSON.stringify(left.value, null, 2);
-    lastRendered.right = JSON.stringify(right.value, null, 2);
-    leftOutput.innerHTML = renderJson(left.value, leftStatusByPath);
-    rightOutput.innerHTML = renderJson(right.value, rightStatusByPath);
-    renderChanges(changes);
+    lastRendered.left = ToolJson.format(left.value);
+    lastRendered.right = ToolJson.format(right.value);
+    lastRendered.changes = changes.map(formatChange).join("\n");
+    leftOutput.innerHTML = renderJson(left.value, result.marks);
+    rightOutput.innerHTML = renderJson(right.value, result.marks);
+    changesList.innerHTML = changes.map(function (change) {
+      return '<li><span class="badge ' + change.type + '">' + change.type + '</span><span class="change-path">' +
+        ToolKit.escapeHtml(formatChange(change)) + "</span></li>";
+    }).join("");
 
     if (changes.length === 0) {
-      setSummary("ok", "Equal: both JSON documents have the same structure and values.");
+      ToolKit.setStatus(summary, "ok", "Equal: both JSON documents have the same structure and values.");
       return;
     }
 
-    setSummary(
+    ToolKit.setStatus(
+      summary,
       "changed",
-      [
-        "Different: " + changes.length + " change" + (changes.length === 1 ? "" : "s") + ".",
-        countByType(changes, "added") + " added,",
-        countByType(changes, "removed") + " removed,",
+      "Different: " + changes.length + " change" + (changes.length === 1 ? "" : "s") + ". " +
+        countByType(changes, "added") + " added, " +
+        countByType(changes, "removed") + " removed, " +
         countByType(changes, "changed") + " changed."
-      ].join(" ")
     );
-  }
-
-  function updateParseStatus(element, result, label) {
-    if (result.ok) {
-      ToolKit.setStatus(element, "ok", label + " is valid.");
-    } else if (result.empty) {
-      ToolKit.setStatus(element, "neutral", label + " is empty.");
-    } else {
-      ToolKit.setStatus(element, "error", label + " is invalid: " + result.error);
-    }
-  }
-
-  function copyText(text, button) {
-    if (!text) {
-      return;
-    }
-
-    ToolKit.copyText(text, button, button.parentElement.nextElementSibling);
   }
 
   ToolKit.$("compareBtn").addEventListener("click", render);
   ToolKit.$("swapBtn").addEventListener("click", function () {
     var leftValue = leftInput.value;
+
     leftInput.value = rightInput.value;
     rightInput.value = leftValue;
     render();
@@ -375,15 +315,14 @@
     render();
   });
   ToolKit.$("copyLeftBtn").addEventListener("click", function (event) {
-    copyText(lastRendered.left, event.currentTarget);
+    ToolKit.copyText(lastRendered.left, event.currentTarget, leftOutput);
   });
   ToolKit.$("copyRightBtn").addEventListener("click", function (event) {
-    copyText(lastRendered.right, event.currentTarget);
+    ToolKit.copyText(lastRendered.right, event.currentTarget, rightOutput);
   });
   ToolKit.$("copyChangesBtn").addEventListener("click", function (event) {
-    copyText(lastRendered.changes, event.currentTarget);
+    ToolKit.copyText(lastRendered.changes, event.currentTarget, changesList);
   });
-
   leftInput.addEventListener("input", render);
   rightInput.addEventListener("input", render);
 

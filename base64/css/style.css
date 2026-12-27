@@ -1,24 +1,9 @@
-.panel-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.35rem;
-  justify-content: flex-end;
-}
-
-textarea {
+.panel > textarea {
   min-height: 70vh;
-  margin: 0;
-  border: 0;
-  border-radius: 0 0 8px 8px;
-}
-
-textarea:focus {
-  outline: 2px solid rgba(31, 111, 235, 0.18);
-  outline-offset: -2px;
 }
 
 @media (max-width: 850px) {
-  textarea {
-    min-height: 20rem;
+  .panel > textarea {
+    min-height: 16rem;
   }
 }

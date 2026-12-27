@@ -5,230 +5,98 @@
   margin-bottom: 0.75rem;
 }
 
-.mode-toolbar {
-  gap: 0.75rem;
+.tabs {
+  display: inline-flex;
+  gap: 0.25rem;
+  margin-bottom: 0.75rem;
+  padding: 0.25rem;
+  background: var(--hover);
+  border-radius: var(--radius);
 }
 
-.mode-link {
-  min-height: auto;
-  padding: 0;
-  color: var(--accent);
+.tabs button {
+  min-height: 2rem;
+  color: var(--muted);
   background: transparent;
-  border: 0;
-  border-radius: 0;
-  font-size: 0.92rem;
-  white-space: nowrap;
+  border-color: transparent;
 }
 
-.mode-toolbar .mode-link:first-child,
-.mode-toolbar .mode-link:first-child:hover,
-.mode-toolbar .mode-link:first-child:focus {
-  color: var(--accent);
-  background: transparent;
-  border: 0;
-}
-
-.mode-link:hover,
-.mode-link:focus {
-  color: var(--accent-dark);
-  text-decoration: underline;
-}
-
-.mode-link[aria-pressed="true"] {
-  color: var(--accent);
-  text-decoration: underline;
-}
-
-.mode-view[hidden] {
-  display: none;
-}
-
-.panel-body {
-  padding: 0.75rem;
-}
-
-textarea,
-.json-output {
-  margin: 0;
-  border: 0;
-}
-
-.jwt-token {
-  min-height: 14rem;
-  border-radius: 0 0 8px 8px;
+.tabs button[aria-selected="true"] {
+  color: var(--text);
+  background: var(--surface);
+  border-color: var(--border);
+  font-weight: 600;
 }
 
 .key-input {
   min-height: 8rem;
 }
 
-textarea:focus {
-  outline: 2px solid rgba(31, 111, 235, 0.18);
-  outline-offset: -2px;
+.panel-body .status {
+  padding-inline: 0;
 }
 
-.json-output {
-  min-height: 20rem;
-  padding: 0.75rem;
-  overflow: auto;
-  background: var(--editor);
-  font-family: Consolas, Monaco, "Liberation Mono", monospace;
-  font-size: 0.84rem;
-  line-height: 1.45;
-  white-space: pre;
-}
-
-.verify-result {
-  margin: 0;
-  padding: 0.55rem 0.65rem;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  color: var(--muted);
-  background: var(--editor);
-}
-
-.verify-result.ok {
-  color: var(--ok-text);
-  background: var(--surface);
-}
-
-.verify-result.error {
-  color: var(--error-text);
-  background: var(--error-bg);
-}
-
-.verify-result.warning {
-  color: var(--warning-text);
-  background: var(--warning-bg);
-}
-
-.decode-result {
-  margin-bottom: 0.75rem;
-}
-
-.encode-result {
-  margin: 0 0.75rem 0.75rem;
-}
-
-.key {
-  color: #0b5394;
-}
-
-.string {
-  color: #247a3d;
-}
-
-.number {
-  color: #8a4f9e;
-}
-
-.boolean {
-  color: #a05a00;
-}
-
-.null {
-  color: #6b7280;
-}
-
-.value-list dd,
-.value-list dt {
-  margin: 0;
-}
-
-.encode-field {
-  display: grid;
+.panel-body .status.error,
+.panel-body .status.warning {
+  padding-inline: 0.7rem;
 }
 
 .encode-json {
   min-height: 20rem;
-  border-radius: 0 0 8px 8px;
-}
-
-.generated-token-panel {
-  margin: 0;
 }
 
 .generated-token {
+  flex: 1 1 auto;
   min-height: 7rem;
   margin: 0;
   padding: 0.75rem;
   overflow-wrap: anywhere;
   white-space: pre-wrap;
   background: var(--editor);
-  border-radius: 0 0 8px 8px;
-  font-family: Consolas, Monaco, "Liberation Mono", monospace;
-  font-size: 0.84rem;
-  line-height: 1.45;
+  font-family: var(--font-mono);
+  font-size: 0.875rem;
 }
 
 .token-header {
-  color: #b91c6b;
+  color: light-dark(#b91c6b, #ff8fbd);
 }
 
 .token-payload {
-  color: #7c3aed;
+  color: light-dark(#7c3aed, #c4a7ff);
 }
 
 .token-signature {
-  color: #0f766e;
+  color: light-dark(#0f766e, #6ee7d8);
 }
 
 .token-dot {
   color: var(--muted);
 }
 
-.supported-panel {
+.supported {
   margin-top: 0.75rem;
-}
-
-.supported-list {
-  margin: 0;
-  padding: 0.75rem 0.75rem 0.75rem 1.5rem;
   color: var(--muted);
+  font-size: 0.9rem;
 }
 
-.supported-list li {
-  margin: 0.25rem 0;
+.supported summary {
+  width: fit-content;
+  color: var(--accent);
+  cursor: pointer;
 }
 
-:root[data-theme="dark"] .key {
-  color: #8cc7ff;
-}
-
-:root[data-theme="dark"] .string {
-  color: #8bd79f;
-}
-
-:root[data-theme="dark"] .number {
-  color: #d5a7ff;
-}
-
-:root[data-theme="dark"] .boolean {
-  color: #ffc878;
-}
-
-:root[data-theme="dark"] .null {
-  color: #aeb7c4;
-}
-
-:root[data-theme="dark"] .token-header {
-  color: #ff8fbd;
-}
-
-:root[data-theme="dark"] .token-payload {
-  color: #c4a7ff;
-}
-
-:root[data-theme="dark"] .token-signature {
-  color: #6ee7d8;
+.supported ul {
+  margin: 0.5rem 0 0;
+  padding-left: 1.25rem;
 }
 
 @media (max-width: 850px) {
   .jwt-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
-  .json-output {
-    min-height: 14rem;
+  .json-output,
+  .encode-json {
+    min-height: 12rem;
   }
 }

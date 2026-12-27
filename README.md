@@ -6,48 +6,45 @@ Demo: [https://johnykvsky.github.io][link-demo]
 
 ## Tools
 
-- **JSON Formatter**: validate, format, minify, clean non-ASCII characters, toggle output word wrap, and copy formatted output.
-- **JSON Compare**: validate and compare two JSON documents with formatted output, highlighted differences, and a change list.
-- **Base64 Encoder / Decoder**: encode and decode Base64 strings locally, including UTF-8 text.
-- **JWT Encoder / Decoder**: decode JWT header and payload, inspect registered claims and time status, verify signatures, and encode/sign tokens.
-- **UUID Generator**: generate secure UUID v4 and UUID v7 values, validate UUID v1-8 strings, and inspect timestamp details for time-based UUIDs.
-- **Timestamp Converter**: convert Unix timestamps to dates and dates to Unix timestamps, including timezone-aware date inputs.
-- **Texas Hold'em Poker Chances & Equity Calculator**: Cryptographically secure Texas Hold'em poker odds and equity calculator
+- **JSON Formatter**: validate, format, and minify JSON. Keeps big numbers, key order, and duplicate keys intact, and reports the line and column of errors. Clean removes invisible characters without touching other Unicode text.
+- **JSON Compare**: compare two JSON documents with highlighted differences and a change list. Matches up array items, so one inserted item is one change.
+- **Base64 Encoder / Decoder**: encode and decode text and files (up to 20 MB), in standard or URL-safe Base64.
+- **JWT Encoder / Decoder**: decode tokens, inspect claims and time status, verify signatures, and sign tokens.
+- **UUID Generator**: generate up to 1000 UUID v4 or v7 values at once, and inspect UUID v1-8, nil, and max values.
+- **Timestamp Converter**: convert Unix seconds, milliseconds, microseconds, and nanoseconds to dates and back, in any time zone.
+
+The site also has a page about [Rust apps for Linux](apps/index.html). Its screenshots are not stored for offline use.
 
 ## Design Goals
 
-- Pure vanilla JavaScript.
-- Browser-only processing; input data is not sent to a server.
-- Lightweight CSS with responsive layouts for desktop and mobile.
-- No jQuery, Bootstrap, or heavy frontend framework.
-- Shared UI toolkit for common layout, status, copy, and dark/light theme behavior.
+- Pure vanilla JavaScript, with no framework and no build step.
+- Browser-only processing. A Content Security Policy on every page blocks scripts from making network requests.
+- Works offline after the first visit, and can be installed as an app.
+- Lightweight responsive CSS, with light and dark themes that follow the system by default.
+
+Needs a browser from mid-2024 or later (for the CSS `light-dark()` function). Ed25519 needs a more recent one.
 
 ## JWT Support
 
-JWT decoding works for standard three-part JWT tokens.
+| Algorithms | Verify with | Sign with |
+|---|---|---|
+| `HS256`, `HS384`, `HS512` | Secret or JWK | Secret or JWK, of at least 256, 384 or 512 bits (RFC 7518) |
+| `RS256`-`RS512`, `PS256`-`PS512`, `ES256`-`ES512`, `EdDSA` (Ed25519) | PEM public key, JWK or JWK Set | PEM PKCS#8 private key or private JWK |
+| `none` | - | Unsigned |
 
-Signature verification supports:
+Encrypted tokens (JWE) are not supported.
 
-- HMAC secrets: `HS256`, `HS384`, `HS512`
-- PEM public keys: `RS256`, `RS384`, `RS512`, `PS256`, `PS384`, `PS512`, `ES256`, `ES384`, `ES512`
+## Development
 
-Token encoding/signing supports:
+Shared code is in `assets/toolkit/`: `tool.css`, `tool.js` (navigation, theme, copy), `json.js` (JSON parser) and `theme.js`.
 
-- Unsigned tokens: `none`
-- HMAC secrets: `HS256`, `HS384`, `HS512`
-- PEM PKCS#8 private keys: `RS256`, `RS384`, `RS512`, `PS256`, `PS384`, `PS512`, `ES256`, `ES384`, `ES512`
+When adding a tool, add it to `index.html`, to the list in `assets/toolkit/tool.js`, and to `PAGES` in `sw.js`. Files that are not listed in `sw.js` are not available offline.
 
-HMAC signing key length is validated before encode according to RFC 7518 minimums.
-
-## Local Checks
-
-Run the smoke checks:
+Run the tests, which load each tool's real page and scripts into a small fake DOM:
 
 ```sh
 node tests/smoke.js
 ```
-
-The smoke test checks current tool pages, shared assets, script syntax, sample JWT decoding, UUID v7 shape, and UTF-8 Base64 behavior.
 
 ## License
 

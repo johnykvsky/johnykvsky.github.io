@@ -7,7 +7,6 @@
   var decodeModeBtn = ToolKit.$("decodeModeBtn");
   var encodeModeBtn = ToolKit.$("encodeModeBtn");
   var keyInput = ToolKit.$("keyInput");
-  var status = ToolKit.$("status");
   var decodeResult = ToolKit.$("decodeResult");
   var verifyResult = ToolKit.$("verifyResult");
   var headerOutput = ToolKit.$("headerOutput");
@@ -32,35 +31,45 @@
   var lastGeneratedToken = "";
   var decodedToken = null;
 
-  var hmacAlgorithms = {
-    HS256: "SHA-256",
-    HS384: "SHA-384",
-    HS512: "SHA-512"
+  // Counters that let a newer action discard the result of an older one.
+  var verifyRun = 0;
+  var encodeRun = 0;
+
+  var algorithms = {
+    EdDSA: { type: "Ed25519", importParams: { name: "Ed25519" }, signParams: { name: "Ed25519" } }
   };
 
-  var hmacMinimumKeyBits = {
-    HS256: 256,
-    HS384: 384,
-    HS512: 512
-  };
+  [[256, "P-256"], [384, "P-384"], [512, "P-521"]].forEach(function (size) {
+    var bits = size[0];
+    var hash = "SHA-" + bits;
 
-  var rsaAlgorithms = {
-    RS256: "SHA-256",
-    RS384: "SHA-384",
-    RS512: "SHA-512"
-  };
+    algorithms["HS" + bits] = { type: "HMAC", minimumBits: bits, importParams: { name: "HMAC", hash: hash }, signParams: { name: "HMAC" } };
+    algorithms["RS" + bits] = {
+      type: "RSA",
+      importParams: { name: "RSASSA-PKCS1-v1_5", hash: hash },
+      signParams: { name: "RSASSA-PKCS1-v1_5" }
+    };
+    algorithms["PS" + bits] = {
+      type: "RSA",
+      importParams: { name: "RSA-PSS", hash: hash },
+      signParams: { name: "RSA-PSS", saltLength: bits / 8 }
+    };
+    algorithms["ES" + bits] = {
+      type: "EC",
+      importParams: { name: "ECDSA", namedCurve: size[1] },
+      signParams: { name: "ECDSA", hash: hash }
+    };
+  });
 
-  var rsaPssAlgorithms = {
-    PS256: { hash: "SHA-256", saltLength: 32 },
-    PS384: { hash: "SHA-384", saltLength: 48 },
-    PS512: { hash: "SHA-512", saltLength: 64 }
-  };
+  // Ed25519 is the newer name for the same algorithm (RFC 9864).
+  algorithms.Ed25519 = algorithms.EdDSA;
 
-  var ecdsaAlgorithms = {
-    ES256: { hash: "SHA-256", curve: "P-256" },
-    ES384: { hash: "SHA-384", curve: "P-384" },
-    ES512: { hash: "SHA-512", curve: "P-521" }
-  };
+  function getAlgorithm(name) {
+    if (!Object.hasOwn(algorithms, name)) {
+      throw new Error("Unsupported algorithm: " + (name || "missing"));
+    }
+    return algorithms[name];
+  }
 
   function base64UrlToBase64(value) {
     var base64 = value.replace(/-/g, "+").replace(/_/g, "/");
@@ -102,141 +111,84 @@
     return bytes;
   }
 
-  function decodeBase64UrlJson(value) {
-    return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(base64UrlToBytes(value)));
+  function decodeJsonObject(value, label) {
+    var result = ToolJson.parse(new TextDecoder("utf-8", { fatal: true }).decode(base64UrlToBytes(value)));
+
+    if (!result.ok) {
+      throw new Error(label + " is not valid JSON. " + result.error);
+    }
+    if (result.value.type !== "object") {
+      throw new Error(label + " must be a JSON object.");
+    }
+    return { node: result.value, value: JSON.parse(ToolJson.minify(result.value)) };
   }
 
   function parseToken() {
-    var token = tokenInput.value.trim();
+    var token = tokenInput.value.trim().replace(/^(?:authorization:\s*)?bearer\s+/i, "");
     var parts = token.split(".");
-    var header;
-    var payload;
 
     if (token === "") {
       return { ok: false, empty: true, error: "Paste a JWT to decode." };
     }
-
+    if (parts.length === 5) {
+      return { ok: false, error: "This looks like an encrypted token (JWE), which is not supported." };
+    }
     if (parts.length !== 3) {
-      return { ok: false, empty: false, error: "JWT must contain header, payload, and signature parts." };
+      return { ok: false, error: "JWT must contain header, payload, and signature parts." };
     }
 
     try {
-      header = decodeBase64UrlJson(parts[0]);
-      payload = decodeBase64UrlJson(parts[1]);
+      return {
+        ok: true,
+        parts: parts,
+        header: decodeJsonObject(parts[0], "Header"),
+        payload: decodeJsonObject(parts[1], "Payload")
+      };
     } catch (error) {
-      return { ok: false, empty: false, error: "Decode error: " + error.message };
+      return { ok: false, error: "Decode error: " + error.message };
     }
-
-    return {
-      ok: true,
-      token: token,
-      parts: parts,
-      header: header,
-      payload: payload
-    };
-  }
-
-  function escapeJson(json) {
-    return ToolKit.escapeHtml(json).replace(/("(?:\\.|[^"\\])*")(\s*:)?|\b(true|false|null)\b|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/g, function (match, stringPart, colonPart) {
-      if (stringPart) {
-        if (colonPart) {
-          return '<span class="key">' + stringPart + "</span>" + colonPart;
-        }
-        return '<span class="string">' + stringPart + "</span>";
-      }
-      if (match === "true" || match === "false") {
-        return '<span class="boolean">' + match + "</span>";
-      }
-      if (match === "null") {
-        return '<span class="null">' + match + "</span>";
-      }
-      return '<span class="number">' + match + "</span>";
-    });
-  }
-
-  function setVerifyResult(state, text) {
-    verifyResult.className = "verify-result " + state;
-    verifyResult.textContent = text;
-  }
-
-  function setDecodeResult(state, text) {
-    decodeResult.className = "verify-result decode-result " + state;
-    decodeResult.textContent = text;
-  }
-
-  function setEncodeResult(state, text) {
-    encodeResult.className = "verify-result " + state;
-    encodeResult.textContent = text;
   }
 
   function renderGeneratedToken(token) {
     var parts = token.split(".");
 
     lastGeneratedToken = token;
-
-    if (token === "") {
-      generatedTokenOutput.textContent = "";
-      return;
-    }
-
-    generatedTokenOutput.innerHTML = [
-      '<span class="token-header">',
-      ToolKit.escapeHtml(parts[0] || ""),
-      "</span>",
-      '<span class="token-dot">.</span>',
-      '<span class="token-payload">',
-      ToolKit.escapeHtml(parts[1] || ""),
-      "</span>",
-      '<span class="token-dot">.</span>',
-      '<span class="token-signature">',
-      ToolKit.escapeHtml(parts[2] || ""),
-      "</span>"
-    ].join("");
+    generatedTokenOutput.innerHTML = token === "" ? "" : [
+      '<span class="token-header">' + ToolKit.escapeHtml(parts[0]) + "</span>",
+      '<span class="token-payload">' + ToolKit.escapeHtml(parts[1]) + "</span>",
+      '<span class="token-signature">' + ToolKit.escapeHtml(parts[2]) + "</span>"
+    ].join('<span class="token-dot">.</span>');
   }
 
   function setDetail(element, value) {
     if (value === undefined || value === null || value === "") {
       element.textContent = "-";
-      return;
+    } else if (Array.isArray(value)) {
+      element.textContent = value.join(", ");
+    } else {
+      element.textContent = typeof value === "object" ? JSON.stringify(value) : String(value);
     }
-    element.textContent = Array.isArray(value) ? value.join(", ") : String(value);
   }
 
-  function resetOutput() {
-    decodedToken = null;
-    lastHeader = "";
-    lastPayload = "";
-    headerOutput.textContent = "";
-    payloadOutput.textContent = "";
-    [
-      algorithmResult,
-      typeResult,
-      subjectResult,
-      issuerResult,
-      audienceResult,
-      issuedAtResult,
-      notBeforeResult,
-      expiresResult,
-      timeStatusResult
-    ].forEach(function (element) {
-      element.textContent = "-";
-    });
-    setDecodeResult("neutral", "Decode result will appear here.");
-    setVerifyResult("neutral", "Verification is optional.");
+  function resetVerification() {
+    verifyRun += 1;
+    ToolKit.setStatus(verifyResult, "neutral", "Verification is optional.");
   }
 
   function renderDateClaim(value) {
     var date;
 
-    if (typeof value !== "number") {
+    if (value === undefined || value === null) {
       return "-";
+    }
+    if (typeof value !== "number") {
+      return JSON.stringify(value) + " (not a number, so not a valid date claim)";
     }
 
     date = new Date(value * 1000);
     if (!ToolKit.isValidDate(date)) {
       return value + " (outside JavaScript Date range)";
     }
-
     return value + " / " + ToolKit.formatLocalDate(date) + " / " + date.toUTCString();
   }
 
@@ -246,415 +198,326 @@
     if (typeof payload.nbf === "number" && now < payload.nbf) {
       return "Not active yet.";
     }
-
     if (typeof payload.exp === "number" && now >= payload.exp) {
       return "Expired.";
     }
-
     if (typeof payload.exp === "number" || typeof payload.nbf === "number") {
       return "Currently active.";
     }
-
     return "No exp or nbf claim.";
   }
 
-  function renderDecoded(result) {
-    lastHeader = JSON.stringify(result.header, null, 2);
-    lastPayload = JSON.stringify(result.payload, null, 2);
-    headerOutput.innerHTML = escapeJson(lastHeader);
-    payloadOutput.innerHTML = escapeJson(lastPayload);
-    setDetail(algorithmResult, result.header.alg);
-    setDetail(typeResult, result.header.typ);
-    setDetail(subjectResult, result.payload.sub);
-    setDetail(issuerResult, result.payload.iss);
-    setDetail(audienceResult, result.payload.aud);
-    setDetail(issuedAtResult, renderDateClaim(result.payload.iat));
-    setDetail(notBeforeResult, renderDateClaim(result.payload.nbf));
-    setDetail(expiresResult, renderDateClaim(result.payload.exp));
-    setDetail(timeStatusResult, getTimeStatus(result.payload));
-  }
+  function renderDecoded(header, payload) {
+    lastHeader = header ? ToolJson.format(header.node) : "";
+    lastPayload = payload ? ToolJson.format(payload.node) : "";
+    headerOutput.innerHTML = header ? ToolJson.highlight(header.node) : "";
+    payloadOutput.innerHTML = payload ? ToolJson.highlight(payload.node) : "";
 
-  function renderTokenFromInput() {
-    var result = parseToken();
-
-    if (!result.ok) {
-      resetOutput();
-      return result;
-    }
-
-    decodedToken = result;
-    renderDecoded(result);
-    setVerifyResult("neutral", "Verification is optional.");
-    return result;
+    setDetail(algorithmResult, header && header.value.alg);
+    setDetail(typeResult, header && header.value.typ);
+    setDetail(subjectResult, payload && payload.value.sub);
+    setDetail(issuerResult, payload && payload.value.iss);
+    setDetail(audienceResult, payload && payload.value.aud);
+    setDetail(issuedAtResult, payload && renderDateClaim(payload.value.iat));
+    setDetail(notBeforeResult, payload && renderDateClaim(payload.value.nbf));
+    setDetail(expiresResult, payload && renderDateClaim(payload.value.exp));
+    setDetail(timeStatusResult, payload && getTimeStatus(payload.value));
   }
 
   function decodeToken() {
-    var result = renderTokenFromInput();
+    var result = parseToken();
 
-    if (!result.ok) {
-      setDecodeResult(result.empty ? "neutral" : "error", result.error);
+    decodedToken = result.ok ? result : null;
+    resetVerification();
+    renderDecoded(result.header || null, result.payload || null);
+    ToolKit.setStatus(decodeResult, result.ok ? "ok" : result.empty ? "neutral" : "error", result.ok ? "JWT decoded." : result.error);
+  }
+
+  /* Keys */
+
+  function pemToBytes(pem, label) {
+    var match = /-----BEGIN ([A-Z0-9 ]+)-----([\s\S]+?)-----END \1-----/.exec(pem);
+    var found = match ? match[1] : "";
+
+    if (!match) {
+      throw new Error('Expected a PEM key ("BEGIN ' + label + '") or a JWK.');
+    }
+    if (found !== label) {
+      if (label === "PUBLIC KEY" && /PRIVATE KEY$/.test(found)) {
+        throw new Error("This is a private key. Paste the matching public key instead.");
+      }
+      if (label === "PRIVATE KEY" && found === "PUBLIC KEY") {
+        throw new Error("This is a public key. Signing needs the private key.");
+      }
+      throw new Error('"BEGIN ' + found + '" is not supported. Convert the key to "BEGIN ' + label + '" first, for example with openssl.');
+    }
+    return base64UrlToBytes(match[2].replace(/\s+/g, ""));
+  }
+
+  // Returns the JWK in the text, or null when the text is not a JWK or JWK Set.
+  function readJwk(text, algName, kid) {
+    var keyTypes = { HMAC: "oct", RSA: "RSA", EC: "EC", Ed25519: "OKP" };
+    var algorithm = getAlgorithm(algName);
+    var parsed;
+    var candidates;
+
+    function matchesAlgorithm(jwk) {
+      return Boolean(jwk) && jwk.kty === keyTypes[algorithm.type] &&
+        (!jwk.alg || getAlgorithm(jwk.alg) === algorithm) &&
+        (!algorithm.importParams.namedCurve || jwk.crv === algorithm.importParams.namedCurve);
+    }
+
+    try {
+      parsed = JSON.parse(text);
+    } catch (error) {
+      return null;
+    }
+    if (!parsed || (!parsed.kty && !Array.isArray(parsed.keys))) {
       return null;
     }
 
-    setDecodeResult("ok", "JWT decoded.");
-    return result;
-  }
-
-  function pemToArrayBuffer(pem) {
-    var base64 = pem
-      .replace(/-----BEGIN [^-]+-----/g, "")
-      .replace(/-----END [^-]+-----/g, "")
-      .replace(/\s+/g, "");
-
-    return base64UrlToBytes(base64).buffer;
-  }
-
-  function getSigningInput(result) {
-    return new TextEncoder().encode(result.parts[0] + "." + result.parts[1]);
-  }
-
-  function getSignature(result) {
-    return base64UrlToBytes(result.parts[2]);
-  }
-
-  function importHmacKey(secret, alg) {
-    return crypto.subtle.importKey(
-      "raw",
-      new TextEncoder().encode(secret),
-      { name: "HMAC", hash: hmacAlgorithms[alg] },
-      false,
-      ["verify"]
-    );
-  }
-
-  function importHmacSigningKey(secret, alg) {
-    return crypto.subtle.importKey(
-      "raw",
-      new TextEncoder().encode(secret),
-      { name: "HMAC", hash: hmacAlgorithms[alg] },
-      false,
-      ["sign"]
-    );
-  }
-
-  function importRsaSigningKey(pem, alg) {
-    return crypto.subtle.importKey(
-      "pkcs8",
-      pemToArrayBuffer(pem),
-      { name: "RSASSA-PKCS1-v1_5", hash: rsaAlgorithms[alg] },
-      false,
-      ["sign"]
-    );
-  }
-
-  function importRsaPssSigningKey(pem, alg) {
-    return crypto.subtle.importKey(
-      "pkcs8",
-      pemToArrayBuffer(pem),
-      { name: "RSA-PSS", hash: rsaPssAlgorithms[alg].hash },
-      false,
-      ["sign"]
-    );
-  }
-
-  function importEcdsaSigningKey(pem, alg) {
-    return crypto.subtle.importKey(
-      "pkcs8",
-      pemToArrayBuffer(pem),
-      { name: "ECDSA", namedCurve: ecdsaAlgorithms[alg].curve },
-      false,
-      ["sign"]
-    );
-  }
-
-  function importRsaKey(pem, alg) {
-    return crypto.subtle.importKey(
-      "spki",
-      pemToArrayBuffer(pem),
-      { name: "RSASSA-PKCS1-v1_5", hash: rsaAlgorithms[alg] },
-      false,
-      ["verify"]
-    );
-  }
-
-  function importRsaPssKey(pem, alg) {
-    return crypto.subtle.importKey(
-      "spki",
-      pemToArrayBuffer(pem),
-      { name: "RSA-PSS", hash: rsaPssAlgorithms[alg].hash },
-      false,
-      ["verify"]
-    );
-  }
-
-  function importEcdsaKey(pem, alg) {
-    return crypto.subtle.importKey(
-      "spki",
-      pemToArrayBuffer(pem),
-      { name: "ECDSA", namedCurve: ecdsaAlgorithms[alg].curve },
-      false,
-      ["verify"]
-    );
-  }
-
-  function verifyWithKey(result, key) {
-    var alg = result.header.alg;
-    var data = getSigningInput(result);
-    var signature = getSignature(result);
-
-    if (hmacAlgorithms[alg]) {
-      return importHmacKey(key, alg).then(function (cryptoKey) {
-        return crypto.subtle.verify("HMAC", cryptoKey, signature, data);
-      });
+    if (!Array.isArray(parsed.keys)) {
+      if (!matchesAlgorithm(parsed)) {
+        throw new Error("This JWK is not a key for " + algName + ".");
+      }
+      return parsed;
     }
 
-    if (rsaAlgorithms[alg]) {
-      return importRsaKey(key, alg).then(function (cryptoKey) {
-        return crypto.subtle.verify("RSASSA-PKCS1-v1_5", cryptoKey, signature, data);
-      });
-    }
-
-    if (rsaPssAlgorithms[alg]) {
-      return importRsaPssKey(key, alg).then(function (cryptoKey) {
-        return crypto.subtle.verify(
-          { name: "RSA-PSS", saltLength: rsaPssAlgorithms[alg].saltLength },
-          cryptoKey,
-          signature,
-          data
-        );
-      });
-    }
-
-    if (ecdsaAlgorithms[alg]) {
-      return importEcdsaKey(key, alg).then(function (cryptoKey) {
-        return crypto.subtle.verify({ name: "ECDSA", hash: ecdsaAlgorithms[alg].hash }, cryptoKey, signature, data);
-      });
-    }
-
-    return Promise.reject(new Error("Unsupported verification algorithm: " + (alg || "missing")));
-  }
-
-  function verifySignature() {
-    var result = decodedToken || decodeToken();
-    var key = keyInput.value;
-
-    if (!result) {
-      return;
-    }
-
-    if (result.header.alg === "none") {
-      setVerifyResult("warning", "Token uses alg none; there is no signature to verify.");
-      return;
-    }
-
-    if (key.trim() === "") {
-      setVerifyResult("warning", "Enter an HMAC secret or PEM public key.");
-      return;
-    }
-
-    if (!crypto.subtle) {
-      setVerifyResult("error", "Web Crypto is not available in this browser context.");
-      return;
-    }
-
-    setVerifyResult("neutral", "Verifying signature...");
-
-    verifyWithKey(result, key).then(function (valid) {
-      setVerifyResult(valid ? "ok" : "error", valid ? "Signature is valid." : "Signature is invalid.");
-    }).catch(function (error) {
-      setVerifyResult("error", "Verification error: " + error.message);
+    candidates = parsed.keys.filter(function (jwk) {
+      try {
+        return matchesAlgorithm(jwk) && (kid === undefined || jwk.kid === kid);
+      } catch (error) {
+        return false;
+      }
     });
+    if (candidates.length === 0) {
+      throw new Error("The JWK Set has no " + algName + " key" + (kid === undefined ? "." : ' with kid "' + kid + '".'));
+    }
+    if (candidates.length > 1) {
+      throw new Error("The JWK Set has several " + algName + " keys that match. Paste the one to use.");
+    }
+    return candidates[0];
   }
 
-  function clearAll() {
-    tokenInput.value = "";
-    keyInput.value = "";
-    renderGeneratedToken("");
-    resetOutput();
-    ToolKit.setStatus(status, "neutral", "Paste a JWT to decode.");
-    setDecodeResult("neutral", "Decode result will appear here.");
-    setEncodeResult("neutral", "Encode supports unsigned tokens, HMAC secrets, and PEM PKCS#8 private keys.");
+  function toPublicJwk(jwk) {
+    return { kty: jwk.kty, crv: jwk.crv, x: jwk.x, y: jwk.y, n: jwk.n, e: jwk.e };
   }
 
-  function parseJsonInput(input, label) {
+  function importHmacKey(text, jwk, algName, usage) {
+    var bytes = jwk ? base64UrlToBytes(jwk.k || "") : new TextEncoder().encode(text);
+    var algorithm = getAlgorithm(algName);
+
+    if (!jwk && /-----BEGIN [A-Z0-9 ]+-----/.test(text)) {
+      throw new Error("This is a PEM key, but " + algName + " uses a shared secret.");
+    }
+    if (usage === "sign" && bytes.length * 8 < algorithm.minimumBits) {
+      throw new Error(algName + " requires an HMAC secret of at least " + algorithm.minimumBits + " bits. Current secret is " + bytes.length * 8 + " bits.");
+    }
+    return crypto.subtle.importKey("raw", bytes, algorithm.importParams, false, [usage]);
+  }
+
+  async function importKey(text, algName, usage, kid) {
+    var algorithm = getAlgorithm(algName);
+    var jwk = readJwk(text, algName, kid);
+    var isPublic = usage === "verify";
+    var keyData;
+
+    if (algorithm.type === "HMAC") {
+      return importHmacKey(text, jwk, algName, usage);
+    }
+    if (jwk) {
+      if (!isPublic && !jwk.d) {
+        throw new Error("This is a public JWK. Signing needs the private key.");
+      }
+      keyData = isPublic ? toPublicJwk(jwk) : Object.assign(toPublicJwk(jwk), { d: jwk.d, p: jwk.p, q: jwk.q, dp: jwk.dp, dq: jwk.dq, qi: jwk.qi });
+    } else {
+      keyData = pemToBytes(text, isPublic ? "PUBLIC KEY" : "PRIVATE KEY");
+    }
+
     try {
-      return { ok: true, value: JSON.parse(input.value) };
+      // Private keys are extractable only so that exportPublicPem can work.
+      return await crypto.subtle.importKey(jwk ? "jwk" : isPublic ? "spki" : "pkcs8", keyData, algorithm.importParams, !isPublic, [usage]);
     } catch (error) {
-      return { ok: false, error: label + " JSON is invalid: " + error.message };
+      if (error.name === "NotSupportedError") {
+        throw new Error("This browser does not support " + algName + ".");
+      }
+      throw new Error("The key could not be read as " + (isPublic ? "a public" : "a private") + " key for " + algName + ".");
     }
   }
 
-  function signHmac(signingInput, secret, alg) {
-    return importHmacSigningKey(secret, alg).then(function (cryptoKey) {
-      return crypto.subtle.sign("HMAC", cryptoKey, new TextEncoder().encode(signingInput));
-    }).then(function (signature) {
-      return bytesToBase64Url(new Uint8Array(signature));
+  async function exportPublicPem(privateKey, algName) {
+    var jwk = toPublicJwk(await crypto.subtle.exportKey("jwk", privateKey));
+    var publicKey = await crypto.subtle.importKey("jwk", jwk, getAlgorithm(algName).importParams, true, ["verify"]);
+    var spki = new Uint8Array(await crypto.subtle.exportKey("spki", publicKey));
+    var base64 = btoa(String.fromCharCode.apply(null, spki));
+
+    return "-----BEGIN PUBLIC KEY-----\n" + base64.match(/.{1,64}/g).join("\n") + "\n-----END PUBLIC KEY-----";
+  }
+
+  /* Verify */
+
+  async function checkSignature(token, keyText) {
+    var algName = token.header.value.alg;
+    var algorithm = getAlgorithm(algName);
+    var key = await importKey(keyText, algName, "verify", token.header.value.kid);
+
+    return crypto.subtle.verify(
+      algorithm.signParams,
+      key,
+      base64UrlToBytes(token.parts[2]),
+      new TextEncoder().encode(token.parts[0] + "." + token.parts[1])
+    );
+  }
+
+  async function verifySignature() {
+    var run;
+    var state;
+    var message;
+
+    resetVerification();
+    run = verifyRun;
+
+    if (!decodedToken) {
+      ToolKit.setStatus(verifyResult, "warning", "Paste a valid JWT first.");
+      return;
+    }
+    if (decodedToken.header.value.alg === "none") {
+      ToolKit.setStatus(verifyResult, "warning", "Token uses alg none; there is no signature to verify.");
+      return;
+    }
+    if (keyInput.value.trim() === "") {
+      ToolKit.setStatus(verifyResult, "warning", "Enter a secret, PEM public key or JWK.");
+      return;
+    }
+    if (!crypto.subtle) {
+      ToolKit.setStatus(verifyResult, "error", "Web Crypto is not available in this browser context.");
+      return;
+    }
+
+    ToolKit.setStatus(verifyResult, "neutral", "Verifying signature...");
+    try {
+      state = await checkSignature(decodedToken, keyInput.value) ? "ok" : "error";
+      message = state === "ok" ? "Signature is valid." : "Signature is invalid.";
+    } catch (error) {
+      state = "error";
+      message = "Verification error: " + error.message;
+    }
+
+    if (run === verifyRun) {
+      ToolKit.setStatus(verifyResult, state, message);
+    }
+  }
+
+  /* Encode */
+
+  function parseObjectInput(input, label) {
+    var result = ToolJson.parse(input.value);
+
+    if (!result.ok) {
+      throw new Error(label + " JSON is invalid: " + result.error);
+    }
+    if (result.value.type !== "object") {
+      throw new Error(label + " must be a JSON object.");
+    }
+    return result.value;
+  }
+
+  // Sets alg to the selected algorithm, and typ when it is missing.
+  function applyAlgorithm(header) {
+    var algEntry = { key: "alg", value: { type: "string", value: encodeAlgorithm.value } };
+    var position = header.entries.findIndex(function (entry) {
+      return entry.key === "alg";
     });
-  }
 
-  function signRsa(signingInput, pem, alg) {
-    return importRsaSigningKey(pem, alg).then(function (cryptoKey) {
-      return crypto.subtle.sign("RSASSA-PKCS1-v1_5", cryptoKey, new TextEncoder().encode(signingInput));
-    }).then(function (signature) {
-      return bytesToBase64Url(new Uint8Array(signature));
+    header.entries = header.entries.filter(function (entry) {
+      return entry.key !== "alg";
     });
-  }
+    header.entries.splice(Math.max(position, 0), 0, algEntry);
 
-  function signRsaPss(signingInput, pem, alg) {
-    return importRsaPssSigningKey(pem, alg).then(function (cryptoKey) {
-      return crypto.subtle.sign(
-        { name: "RSA-PSS", saltLength: rsaPssAlgorithms[alg].saltLength },
-        cryptoKey,
-        new TextEncoder().encode(signingInput)
-      );
-    }).then(function (signature) {
-      return bytesToBase64Url(new Uint8Array(signature));
-    });
-  }
-
-  function signEcdsa(signingInput, pem, alg) {
-    return importEcdsaSigningKey(pem, alg).then(function (cryptoKey) {
-      return crypto.subtle.sign(
-        { name: "ECDSA", hash: ecdsaAlgorithms[alg].hash },
-        cryptoKey,
-        new TextEncoder().encode(signingInput)
-      );
-    }).then(function (signature) {
-      return bytesToBase64Url(new Uint8Array(signature));
-    });
-  }
-
-  function signToken(signingInput, key, alg) {
-    if (hmacAlgorithms[alg]) {
-      return signHmac(signingInput, key, alg);
+    if (!header.entries.some(function (entry) { return entry.key === "typ"; })) {
+      header.entries.push({ key: "typ", value: { type: "string", value: "JWT" } });
     }
-    if (rsaAlgorithms[alg]) {
-      return signRsa(signingInput, key, alg);
-    }
-    if (rsaPssAlgorithms[alg]) {
-      return signRsaPss(signingInput, key, alg);
-    }
-    if (ecdsaAlgorithms[alg]) {
-      return signEcdsa(signingInput, key, alg);
-    }
-    return Promise.reject(new Error("Unsupported signing algorithm: " + alg));
+    return header;
   }
 
-  function getUtf8BitLength(value) {
-    return new TextEncoder().encode(value).length * 8;
-  }
-
-  function validateHmacSecret(secret, alg) {
-    var actualBits = getUtf8BitLength(secret);
-    var requiredBits = hmacMinimumKeyBits[alg];
-
-    if (actualBits < requiredBits) {
-      return {
-        ok: false,
-        error: alg + " requires an HMAC secret of at least " + requiredBits + " bits. Current secret is " + actualBits + " bits."
-      };
-    }
-
-    return { ok: true };
-  }
-
-  function setGeneratedToken(token) {
+  function showNewToken(token, verificationKey) {
     renderGeneratedToken(token);
     tokenInput.value = token;
-    renderTokenFromInput();
+    keyInput.value = verificationKey;
+    decodeToken();
   }
 
-  function encodeToken() {
-    var selectedAlg = encodeAlgorithm.value;
-    var headerResult = parseJsonInput(encodeHeaderInput, "Header");
-    var payloadResult = parseJsonInput(encodePayloadInput, "Payload");
+  async function encodeToken() {
+    var algName = encodeAlgorithm.value;
+    var keyText = encodeSecret.value;
+    var run;
     var header;
     var payload;
     var signingInput;
+    var key;
+    var signature;
+    var verificationKey;
 
-    if (!headerResult.ok) {
-      setEncodeResult("error", headerResult.error);
-      return;
-    }
+    encodeRun += 1;
+    run = encodeRun;
+    renderGeneratedToken("");
 
-    if (!payloadResult.ok) {
-      setEncodeResult("error", payloadResult.error);
-      return;
-    }
+    try {
+      header = applyAlgorithm(parseObjectInput(encodeHeaderInput, "Header"));
+      payload = parseObjectInput(encodePayloadInput, "Payload");
+      encodeHeaderInput.value = ToolJson.format(header);
+      signingInput = textToBase64Url(ToolJson.minify(header)) + "." + textToBase64Url(ToolJson.minify(payload));
 
-    header = headerResult.value;
-    payload = payloadResult.value;
-    header.alg = selectedAlg;
-    if (!header.typ) {
-      header.typ = "JWT";
-    }
-
-    encodeHeaderInput.value = JSON.stringify(header, null, 2);
-    signingInput = textToBase64Url(JSON.stringify(header)) + "." + textToBase64Url(JSON.stringify(payload));
-
-    if (selectedAlg === "none") {
-      setGeneratedToken(signingInput + ".");
-      setEncodeResult("warning", "Unsigned token encoded with alg none.");
-      return;
-    }
-
-    if (encodeSecret.value.trim() === "") {
-      setEncodeResult("warning", "Enter a secret or PEM PKCS#8 private key before signing.");
-      return;
-    }
-
-    if (hmacAlgorithms[selectedAlg]) {
-      var secretValidation = validateHmacSecret(encodeSecret.value, selectedAlg);
-      if (!secretValidation.ok) {
-        setEncodeResult("error", secretValidation.error);
+      if (algName === "none") {
+        showNewToken(signingInput + ".", "");
+        ToolKit.setStatus(encodeResult, "warning", "Unsigned token encoded with alg none.");
         return;
       }
+      if (keyText.trim() === "") {
+        ToolKit.setStatus(encodeResult, "warning", "Enter a secret, PEM PKCS#8 private key or private JWK before signing.");
+        return;
+      }
+      if (!crypto.subtle) {
+        throw new Error("Web Crypto is not available in this browser context.");
+      }
+
+      ToolKit.setStatus(encodeResult, "neutral", "Signing token...");
+      key = await importKey(keyText, algName, "sign");
+      signature = await crypto.subtle.sign(getAlgorithm(algName).signParams, key, new TextEncoder().encode(signingInput));
+      // The private key must never reach the verification field.
+      verificationKey = getAlgorithm(algName).type === "HMAC" ? keyText : await exportPublicPem(key, algName);
+
+      if (run === encodeRun) {
+        showNewToken(signingInput + "." + bytesToBase64Url(new Uint8Array(signature)), verificationKey);
+        ToolKit.setStatus(encodeResult, "ok", "Token encoded and signed. It is also loaded in the Decode tab.");
+      }
+    } catch (error) {
+      if (run === encodeRun) {
+        ToolKit.setStatus(encodeResult, "error", "Encode error: " + error.message);
+      }
     }
-
-    if (!crypto.subtle) {
-      setEncodeResult("error", "Web Crypto is not available in this browser context.");
-      return;
-    }
-
-    setEncodeResult("neutral", "Signing token...");
-
-    signToken(signingInput, encodeSecret.value, selectedAlg).then(function (signature) {
-      setGeneratedToken(signingInput + "." + signature);
-      keyInput.value = encodeSecret.value;
-      setEncodeResult("ok", "Token encoded and signed.");
-    }).catch(function (error) {
-      setEncodeResult("error", "Encode error: " + error.message);
-    });
   }
 
-  function updateEncodeHeaderAlgorithm() {
-    var headerResult = parseJsonInput(encodeHeaderInput, "Header");
-    var header;
-
-    if (!headerResult.ok) {
-      return;
-    }
-
-    header = headerResult.value;
-    header.alg = encodeAlgorithm.value;
-    if (!header.typ) {
-      header.typ = "JWT";
-    }
-    encodeHeaderInput.value = JSON.stringify(header, null, 2);
+  // A token on screen must always match the inputs next to it.
+  function discardGeneratedToken() {
+    encodeRun += 1;
+    renderGeneratedToken("");
+    ToolKit.setStatus(encodeResult, "neutral", "Inputs changed. Encode to create a new token.");
   }
 
-  function initializeEncodedSample() {
-    var result = parseJsonInput(encodeHeaderInput, "Header");
-    var payloadResult = parseJsonInput(encodePayloadInput, "Payload");
-    var signingInput;
-
-    if (!result.ok || !payloadResult.ok) {
-      return;
+  function changeAlgorithm() {
+    discardGeneratedToken();
+    try {
+      encodeHeaderInput.value = ToolJson.format(applyAlgorithm(parseObjectInput(encodeHeaderInput, "Header")));
+    } catch (error) {
+      ToolKit.setStatus(encodeResult, "error", error.message);
     }
+  }
 
-    signingInput = textToBase64Url(JSON.stringify(result.value)) + "." + textToBase64Url(JSON.stringify(payloadResult.value));
-    renderGeneratedToken(signingInput + ".");
-    setEncodeResult("warning", "Unsigned token encoded with alg none.");
+  function clearDecoder() {
+    tokenInput.value = "";
+    keyInput.value = "";
+    decodeToken();
   }
 
   function showMode(mode) {
@@ -662,14 +525,10 @@
 
     decodeView.hidden = isEncode;
     encodeView.hidden = !isEncode;
-    decodeModeBtn.setAttribute("aria-pressed", String(!isEncode));
-    encodeModeBtn.setAttribute("aria-pressed", String(isEncode));
-
-    if (isEncode) {
-      ToolKit.setStatus(status, "neutral", "Edit header and payload JSON to encode a JWT.");
-    } else {
-      ToolKit.setStatus(status, "neutral", "Paste a JWT to decode.");
-    }
+    [[decodeModeBtn, !isEncode], [encodeModeBtn, isEncode]].forEach(function (tab) {
+      tab[0].setAttribute("aria-selected", String(tab[1]));
+      tab[0].setAttribute("tabindex", tab[1] ? "0" : "-1");
+    });
   }
 
   decodeModeBtn.addEventListener("click", function () {
@@ -678,10 +537,17 @@
   encodeModeBtn.addEventListener("click", function () {
     showMode("encode");
   });
-  ToolKit.$("decodeBtn").addEventListener("click", decodeToken);
+  [[decodeModeBtn, encodeModeBtn, "encode"], [encodeModeBtn, decodeModeBtn, "decode"]].forEach(function (tab) {
+    tab[0].addEventListener("keydown", function (event) {
+      if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
+        showMode(tab[2]);
+        tab[1].focus();
+      }
+    });
+  });
   ToolKit.$("verifyBtn").addEventListener("click", verifySignature);
   ToolKit.$("encodeBtn").addEventListener("click", encodeToken);
-  ToolKit.$("clearBtn").addEventListener("click", clearAll);
+  ToolKit.$("clearBtn").addEventListener("click", clearDecoder);
   ToolKit.$("copyTokenBtn").addEventListener("click", function (event) {
     ToolKit.copyText(tokenInput.value, event.currentTarget, tokenInput);
   });
@@ -694,9 +560,13 @@
   ToolKit.$("copyGeneratedTokenBtn").addEventListener("click", function (event) {
     ToolKit.copyText(lastGeneratedToken, event.currentTarget, generatedTokenOutput);
   });
-  encodeAlgorithm.addEventListener("change", updateEncodeHeaderAlgorithm);
+  encodeAlgorithm.addEventListener("change", changeAlgorithm);
+  [encodeHeaderInput, encodePayloadInput, encodeSecret].forEach(function (input) {
+    input.addEventListener("input", discardGeneratedToken);
+  });
   tokenInput.addEventListener("input", decodeToken);
+  keyInput.addEventListener("input", resetVerification);
 
-  initializeEncodedSample();
   decodeToken();
+  ToolKit.setStatus(encodeResult, "neutral", "Edit the header and payload, then encode.");
 }());

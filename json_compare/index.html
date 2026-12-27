@@ -2,11 +2,18 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Compare and validate JSON locally in your browser.">
+  <meta name="description" content="Validate and compare two JSON documents locally in your browser.">
+  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff">
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#1a1f25">
   <title>JSON Compare</title>
+  <link rel="icon" type="image/png" href="../img/favicon.png">
+  <link rel="apple-touch-icon" href="../img/icon-192.png">
+  <link rel="manifest" href="../manifest.webmanifest">
   <link rel="stylesheet" href="../assets/toolkit/tool.css">
   <link rel="stylesheet" href="./css/style.css">
+  <script src="../assets/toolkit/theme.js"></script>
 </head>
 <body>
   <header class="topbar">
@@ -16,18 +23,16 @@
     </div>
     <div class="topbar-actions">
       <a class="home-link" href="../index.html">All tools</a>
-      <button id="themeToggle" class="theme-toggle" type="button" aria-pressed="false">Dark</button>
+      <button id="themeToggle" class="theme-toggle" type="button">Theme: auto</button>
     </div>
+    <nav id="toolNav" class="tool-nav" data-current="json_compare" aria-label="Tools"></nav>
   </header>
 
   <main class="app">
     <section class="toolbar" aria-label="JSON comparison controls">
-      <button id="compareBtn" type="button">Compare</button>
+      <button id="compareBtn" class="primary-button" type="button">Compare</button>
       <button id="swapBtn" type="button">Swap</button>
-    </section>
-
-    <section id="summary" class="summary neutral" aria-live="polite">
-      Paste JSON into both panels to compare.
+      <p id="summary" class="status neutral" aria-live="polite">Paste JSON into both panels to compare.</p>
     </section>
 
     <section class="editor-grid" aria-label="JSON inputs">
@@ -56,7 +61,7 @@
           <h2>JSON 1 formatted</h2>
           <button id="copyLeftBtn" class="plain-button" type="button">Copy</button>
         </div>
-        <pre id="leftOutput" class="json-output" aria-label="JSON 1 formatted output"></pre>
+        <pre id="leftOutput" class="json-output" tabindex="0" role="region" aria-label="JSON 1 formatted output"></pre>
       </article>
 
       <article class="panel">
@@ -64,11 +69,11 @@
           <h2>JSON 2 formatted</h2>
           <button id="copyRightBtn" class="plain-button" type="button">Copy</button>
         </div>
-        <pre id="rightOutput" class="json-output" aria-label="JSON 2 formatted output"></pre>
+        <pre id="rightOutput" class="json-output" tabindex="0" role="region" aria-label="JSON 2 formatted output"></pre>
       </article>
     </section>
 
-    <section class="changes-panel" aria-label="Change list">
+    <section class="panel" aria-label="Change list">
       <div class="panel-header">
         <h2>Changes</h2>
         <button id="copyChangesBtn" class="plain-button" type="button">Copy</button>
@@ -78,6 +83,7 @@
   </main>
 
   <script src="../assets/toolkit/tool.js"></script>
+  <script src="../assets/toolkit/json.js"></script>
   <script src="./js/app.js"></script>
 </body>
 </html>

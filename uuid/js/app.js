@@ -3,6 +3,7 @@
 
   var uuidResult = ToolKit.$("uuidResult");
   var uuidInput = ToolKit.$("uuidInput");
+  var countInput = ToolKit.$("countInput");
   var status = ToolKit.$("status");
   var validationResult = ToolKit.$("validationResult");
   var versionResult = ToolKit.$("versionResult");
@@ -12,118 +13,55 @@
   var utcTimeResult = ToolKit.$("utcTimeResult");
   var unixSecondsResult = ToolKit.$("unixSecondsResult");
   var unixMillisecondsResult = ToolKit.$("unixMillisecondsResult");
-  var hex = [];
+  var maxCount = 1000;
+  var lastV7 = { ms: 0, counter: 0 };
   var gregorianUnixOffset = 122192928000000000n;
 
-  for (var i = 0; i < 256; i += 1) {
-    hex[i] = (i < 16 ? "0" : "") + i.toString(16);
-  }
-
-  function hasSecureCrypto() {
-    return window.crypto && typeof window.crypto.getRandomValues === "function";
-  }
-
   function makeUuidV4() {
-    var randomBytes;
+    var bytes = window.crypto.getRandomValues(new Uint8Array(16));
 
-    if (!hasSecureCrypto()) {
-      return null;
-    }
-
-    randomBytes = window.crypto.getRandomValues(new Uint8Array(16));
-    randomBytes[6] = (randomBytes[6] & 0x0f) | 0x40;
-    randomBytes[8] = (randomBytes[8] & 0x3f) | 0x80;
-
-    return [
-      hex[randomBytes[0]],
-      hex[randomBytes[1]],
-      hex[randomBytes[2]],
-      hex[randomBytes[3]],
-      "-",
-      hex[randomBytes[4]],
-      hex[randomBytes[5]],
-      "-",
-      hex[randomBytes[6]],
-      hex[randomBytes[7]],
-      "-",
-      hex[randomBytes[8]],
-      hex[randomBytes[9]],
-      "-",
-      hex[randomBytes[10]],
-      hex[randomBytes[11]],
-      hex[randomBytes[12]],
-      hex[randomBytes[13]],
-      hex[randomBytes[14]],
-      hex[randomBytes[15]]
-    ].join("");
+    bytes[6] = (bytes[6] & 0x0f) | 0x40;
+    bytes[8] = (bytes[8] & 0x3f) | 0x80;
+    return formatUuidBytes(bytes);
   }
 
+  // The 12 bits after the version hold a counter, so values made in the same
+  // millisecond still sort in the order they were made (RFC 9562, section 6.2).
   function makeUuidV7() {
-    var randomBytes;
-    var timestamp;
-    var uuidBytes;
+    var bytes = window.crypto.getRandomValues(new Uint8Array(16));
+    var now = Date.now();
 
-    if (!hasSecureCrypto()) {
-      return null;
+    if (now > lastV7.ms) {
+      lastV7.ms = now;
+      lastV7.counter = ((bytes[6] & 0x07) << 8) | bytes[7];
+    } else {
+      lastV7.counter += 1;
+      if (lastV7.counter > 0xfff) {
+        lastV7.ms += 1;
+        lastV7.counter = 0;
+      }
     }
 
-    randomBytes = window.crypto.getRandomValues(new Uint8Array(10));
-    timestamp = BigInt(Date.now());
-    uuidBytes = new Uint8Array(16);
-
-    uuidBytes[0] = Number((timestamp >> 40n) & 0xffn);
-    uuidBytes[1] = Number((timestamp >> 32n) & 0xffn);
-    uuidBytes[2] = Number((timestamp >> 24n) & 0xffn);
-    uuidBytes[3] = Number((timestamp >> 16n) & 0xffn);
-    uuidBytes[4] = Number((timestamp >> 8n) & 0xffn);
-    uuidBytes[5] = Number(timestamp & 0xffn);
-    uuidBytes[6] = (randomBytes[0] & 0x0f) | 0x70;
-    uuidBytes[7] = randomBytes[1];
-    uuidBytes[8] = (randomBytes[2] & 0x3f) | 0x80;
-
-    for (var i = 9; i < 16; i += 1) {
-      uuidBytes[i] = randomBytes[i - 6];
+    for (var i = 0; i < 6; i += 1) {
+      bytes[i] = Math.floor(lastV7.ms / Math.pow(256, 5 - i)) % 256;
     }
-
-    return formatUuidBytes(uuidBytes);
+    bytes[6] = 0x70 | (lastV7.counter >> 8);
+    bytes[7] = lastV7.counter & 0xff;
+    bytes[8] = (bytes[8] & 0x3f) | 0x80;
+    return formatUuidBytes(bytes);
   }
 
   function formatUuidBytes(bytes) {
-    return [
-      hex[bytes[0]],
-      hex[bytes[1]],
-      hex[bytes[2]],
-      hex[bytes[3]],
-      "-",
-      hex[bytes[4]],
-      hex[bytes[5]],
-      "-",
-      hex[bytes[6]],
-      hex[bytes[7]],
-      "-",
-      hex[bytes[8]],
-      hex[bytes[9]],
-      "-",
-      hex[bytes[10]],
-      hex[bytes[11]],
-      hex[bytes[12]],
-      hex[bytes[13]],
-      hex[bytes[14]],
-      hex[bytes[15]]
-    ].join("");
+    return Array.from(bytes, function (byte) {
+      return byte.toString(16).padStart(2, "0");
+    }).join("").replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, "$1-$2-$3-$4-$5");
   }
 
-  function isUuid(value) {
-    return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
-  }
+  // Also accepts {braces} and the urn:uuid: prefix.
+  function normalizeUuid(value) {
+    var bare = value.trim().toLowerCase().replace(/^urn:uuid:/, "").replace(/^\{(.*)\}$/, "$1");
 
-  function isUuidV4(value) {
-    return /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
-  }
-
-  function setValidation(state, text) {
-    validationResult.className = "validation-result " + state;
-    validationResult.textContent = text;
+    return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(bare) ? bare : null;
   }
 
   function setDetail(element, value) {
@@ -151,7 +89,7 @@
       return "NCS compatibility";
     }
     if (variantNibble < 12) {
-      return "RFC 4122 / RFC 9562";
+      return "RFC 9562 (formerly RFC 4122)";
     }
     if (variantNibble < 14) {
       return "Microsoft compatibility";
@@ -223,75 +161,73 @@
     }
   }
 
-  function generateUuid() {
-    renderGeneratedUuid(makeUuidV4(), "UUID v4 generated.");
-  }
-
-  function generateUuidV7() {
-    renderGeneratedUuid(makeUuidV7(), "UUID v7 generated.");
-  }
-
-  function renderGeneratedUuid(uuid, message) {
-    if (!uuid) {
-      uuidResult.textContent = "";
+  function showUuid(value) {
+    if (/^[0-]+$/.test(value) || /^[f-]+$/.test(value)) {
       resetDetails();
+      setDetail(versionResult, value.charAt(0) === "0" ? "Nil UUID" : "Max UUID");
+      setDetail(timestampSourceResult, "Special value with no version or timestamp.");
+      ToolKit.setStatus(validationResult, "ok", value.charAt(0) === "0" ? "Valid nil UUID." : "Valid max UUID.");
+    } else if (!/[89ab]/.test(value.charAt(19)) || !/[1-8]/.test(value.charAt(14))) {
+      resetDetails();
+      setDetail(variantResult, getVariant(value));
+      ToolKit.setStatus(validationResult, "warning", "The format is right, but this is not a standard UUID version 1-8.");
+    } else {
+      renderUuidDetails(value);
+      ToolKit.setStatus(validationResult, "ok", "Valid UUID v" + value.charAt(14) + ".");
+    }
+  }
+
+  function readCount() {
+    var count = Math.min(maxCount, Math.max(1, Math.floor(Number(countInput.value)) || 1));
+
+    countInput.value = String(count);
+    return count;
+  }
+
+  function generate(makeUuid, version) {
+    var count = readCount();
+    var uuids;
+
+    if (!window.crypto || typeof window.crypto.getRandomValues !== "function") {
       ToolKit.setStatus(status, "error", "Secure crypto is not available in this browser context.");
       return;
     }
 
-    uuidResult.textContent = uuid;
-    uuidInput.value = uuid;
-    setValidation("ok", isUuidV4(uuid) ? "Valid UUID v4." : "Valid UUID v7.");
-    renderUuidDetails(uuid);
-    ToolKit.setStatus(status, "ok", message);
+    uuids = Array.from({ length: count }, makeUuid);
+    uuidResult.textContent = uuids.join("\n");
+    uuidInput.value = uuids[0];
+    showUuid(uuids[0]);
+    ToolKit.setStatus(status, "ok", count === 1 ? "UUID " + version + " generated." : count + " UUID " + version + " values generated.");
+  }
+
+  function generateUuid() {
+    generate(makeUuidV4, "v4");
   }
 
   function validateUuid() {
-    var value = uuidInput.value.trim();
+    var value = normalizeUuid(uuidInput.value);
 
-    if (value === "") {
-      setValidation("neutral", "Paste a UUID to validate.");
-      resetDetails();
-      ToolKit.setStatus(status, "neutral", "Generate or validate a UUID.");
+    if (value) {
+      showUuid(value);
       return;
     }
 
-    if (!isUuid(value)) {
-      setValidation("error", "Invalid UUID.");
-      resetDetails();
-      ToolKit.setStatus(status, "error", "UUID validation failed.");
-      return;
+    resetDetails();
+    if (uuidInput.value.trim() === "") {
+      ToolKit.setStatus(validationResult, "neutral", "Paste a UUID to validate.");
+    } else {
+      ToolKit.setStatus(validationResult, "error", "Not a valid UUID.");
     }
-
-    uuidInput.value = value.toLowerCase();
-    renderUuidDetails(value.toLowerCase());
-
-    if (isUuidV4(value)) {
-      setValidation("ok", "Valid UUID v4.");
-      ToolKit.setStatus(status, "ok", "UUID validation passed.");
-      return;
-    }
-
-    setValidation("ok", "Valid UUID, but not version 4.");
-    ToolKit.setStatus(status, "warning", "UUID is valid, but it is not version 4.");
-  }
-
-  function copyGenerated(button) {
-    ToolKit.copyText(uuidResult.textContent, button, uuidResult);
   }
 
   ToolKit.$("generateBtn").addEventListener("click", generateUuid);
-  ToolKit.$("generateV7Btn").addEventListener("click", generateUuidV7);
+  ToolKit.$("generateV7Btn").addEventListener("click", function () {
+    generate(makeUuidV7, "v7");
+  });
   ToolKit.$("copyGeneratedBtn").addEventListener("click", function (event) {
-    copyGenerated(event.currentTarget);
+    ToolKit.copyText(uuidResult.textContent, event.currentTarget, uuidResult);
   });
-  ToolKit.$("validateBtn").addEventListener("click", validateUuid);
   uuidInput.addEventListener("input", validateUuid);
-  uuidInput.addEventListener("keydown", function (event) {
-    if (event.key === "Enter") {
-      validateUuid();
-    }
-  });
 
   generateUuid();
 }());

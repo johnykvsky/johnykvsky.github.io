@@ -2,40 +2,43 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Decode, validate, encode, and sign JWT tokens locally in your browser.">
+  <meta name="description" content="Decode, verify, encode, and sign JWTs locally in your browser.">
+  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff">
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#1a1f25">
   <title>JWT Encoder / Decoder</title>
-  <link rel="icon" type="image/x-icon" href="../img/favicon.png">
+  <link rel="icon" type="image/png" href="../img/favicon.png">
+  <link rel="apple-touch-icon" href="../img/icon-192.png">
+  <link rel="manifest" href="../manifest.webmanifest">
   <link rel="stylesheet" href="../assets/toolkit/tool.css">
   <link rel="stylesheet" href="./css/style.css">
+  <script src="../assets/toolkit/theme.js"></script>
 </head>
 <body>
   <header class="topbar">
     <div>
       <h1>JWT Encoder / Decoder</h1>
-      <p>Decode, validate, encode, and sign JWT tokens locally in your browser.</p>
+      <p>Decode, verify, encode, and sign JWTs locally in your browser.</p>
     </div>
     <div class="topbar-actions">
       <a class="home-link" href="../index.html">All tools</a>
-      <button id="themeToggle" class="theme-toggle" type="button" aria-pressed="false">Dark</button>
+      <button id="themeToggle" class="theme-toggle" type="button">Theme: auto</button>
     </div>
+    <nav id="toolNav" class="tool-nav" data-current="jwt" aria-label="Tools"></nav>
   </header>
 
   <main class="app">
-    <section class="toolbar mode-toolbar" aria-label="JWT mode">
-      <button id="decodeModeBtn" class="mode-link" type="button" aria-pressed="true">Decode token</button>
-      <button id="encodeModeBtn" class="mode-link" type="button" aria-pressed="false">Encode token</button>
-    </section>
+    <div class="tabs" role="tablist" aria-label="JWT mode">
+      <button id="decodeModeBtn" type="button" role="tab" aria-controls="decodeView" aria-selected="true">Decode</button>
+      <button id="encodeModeBtn" type="button" role="tab" aria-controls="encodeView" aria-selected="false" tabindex="-1">Encode</button>
+    </div>
 
-    <section id="status" class="status neutral" aria-live="polite">
-      Paste a JWT to decode.
-    </section>
-
-    <section id="decodeView" class="mode-view">
+    <section id="decodeView" role="tabpanel" aria-labelledby="decodeModeBtn">
       <section class="toolbar" aria-label="JWT decode controls">
-        <button id="decodeBtn" type="button">Decode</button>
-        <button id="verifyBtn" type="button">Verify signature</button>
+        <button id="verifyBtn" class="primary-button" type="button">Verify signature</button>
         <button id="clearBtn" type="button">Clear</button>
+        <p id="decodeResult" class="status neutral" aria-live="polite">Paste a JWT to decode.</p>
       </section>
 
       <section class="jwt-grid" aria-label="JWT input and signature verification">
@@ -44,7 +47,7 @@
             <h2>Token</h2>
             <button id="copyTokenBtn" class="plain-button" type="button">Copy</button>
           </div>
-          <textarea id="tokenInput" class="jwt-token" spellcheck="false" aria-label="JWT token input">eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0.eyJudWxsIjpudWxsLCJib29sZWFuIjpbdHJ1ZSxmYWxzZV0sIm51bWJlciI6WzAsMS41LDIwMDAwLC0xMjM0NTY3ODkwXSwic3RyaW5ncyI6eyJmaXJzdG5hbWUiOiJKYW5lIiwibGFzdG5hbWUiOiJHcmF5IiwiaG9iYmllcyI6WyJYLVJheSIsIkZseWluZyIseyJ0ZWFtcyI6WyJYLU1lbiIsIk11dGFudHMiXX1dLCJhZGRyZXNzIjoidW5rbm93biJ9fQ.</textarea>
+          <textarea id="tokenInput" spellcheck="false" aria-label="JWT token input">eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0.eyJudWxsIjpudWxsLCJib29sZWFuIjpbdHJ1ZSxmYWxzZV0sIm51bWJlciI6WzAsMS41LDIwMDAwLC0xMjM0NTY3ODkwXSwic3RyaW5ncyI6eyJmaXJzdG5hbWUiOiJKYW5lIiwibGFzdG5hbWUiOiJHcmF5IiwiaG9iYmllcyI6WyJYLVJheSIsIkZseWluZyIseyJ0ZWFtcyI6WyJYLU1lbiIsIk11dGFudHMiXX1dLCJhZGRyZXNzIjoidW5rbm93biJ9fQ.</textarea>
         </article>
 
         <article class="panel">
@@ -53,15 +56,13 @@
           </div>
           <div class="panel-body">
             <div class="field">
-              <label for="keyInput">Secret or public key</label>
-              <textarea id="keyInput" class="key-input" spellcheck="false" aria-label="JWT verification key"></textarea>
+              <label for="keyInput">Secret, PEM public key, JWK or JWK Set</label>
+              <textarea id="keyInput" class="key-input" spellcheck="false" autocomplete="off"></textarea>
             </div>
-            <p id="verifyResult" class="verify-result neutral" aria-live="polite">Verification is optional.</p>
+            <p id="verifyResult" class="status neutral" aria-live="polite">Verification is optional.</p>
           </div>
         </article>
       </section>
-
-      <p id="decodeResult" class="verify-result decode-result neutral" aria-live="polite">Decode result will appear here.</p>
 
       <section class="result-grid" aria-label="Decoded JWT output">
         <article class="panel">
@@ -69,7 +70,7 @@
             <h2>Header</h2>
             <button id="copyHeaderBtn" class="plain-button" type="button">Copy</button>
           </div>
-          <pre id="headerOutput" class="json-output" aria-label="Decoded JWT header"></pre>
+          <pre id="headerOutput" class="json-output" tabindex="0" role="region" aria-label="Decoded JWT header"></pre>
         </article>
 
         <article class="panel">
@@ -77,7 +78,7 @@
             <h2>Payload</h2>
             <button id="copyPayloadBtn" class="plain-button" type="button">Copy</button>
           </div>
-          <pre id="payloadOutput" class="json-output" aria-label="Decoded JWT payload"></pre>
+          <pre id="payloadOutput" class="json-output" tabindex="0" role="region" aria-label="Decoded JWT payload"></pre>
         </article>
       </section>
 
@@ -86,66 +87,67 @@
           <h2>Details</h2>
         </div>
         <dl class="value-list">
-          <div class="value-row">
-            <dt class="value-label">Algorithm</dt>
-            <dd id="algorithmResult" class="value-output">-</dd>
-          </div>
-          <div class="value-row">
-            <dt class="value-label">Type</dt>
-            <dd id="typeResult" class="value-output">-</dd>
-          </div>
-          <div class="value-row">
-            <dt class="value-label">Subject</dt>
-            <dd id="subjectResult" class="value-output">-</dd>
-          </div>
-          <div class="value-row">
-            <dt class="value-label">Issuer</dt>
-            <dd id="issuerResult" class="value-output">-</dd>
-          </div>
-          <div class="value-row">
-            <dt class="value-label">Audience</dt>
-            <dd id="audienceResult" class="value-output">-</dd>
-          </div>
-          <div class="value-row">
-            <dt class="value-label">Issued at</dt>
-            <dd id="issuedAtResult" class="value-output">-</dd>
-          </div>
-          <div class="value-row">
-            <dt class="value-label">Not before</dt>
-            <dd id="notBeforeResult" class="value-output">-</dd>
-          </div>
-          <div class="value-row">
-            <dt class="value-label">Expires</dt>
-            <dd id="expiresResult" class="value-output">-</dd>
-          </div>
-          <div class="value-row">
-            <dt class="value-label">Time status</dt>
-            <dd id="timeStatusResult" class="value-output">-</dd>
-          </div>
+        <div class="value-row">
+          <dt class="value-label">Algorithm</dt>
+          <dd id="algorithmResult" class="value-output">-</dd>
+        </div>
+        <div class="value-row">
+          <dt class="value-label">Type</dt>
+          <dd id="typeResult" class="value-output">-</dd>
+        </div>
+        <div class="value-row">
+          <dt class="value-label">Subject</dt>
+          <dd id="subjectResult" class="value-output">-</dd>
+        </div>
+        <div class="value-row">
+          <dt class="value-label">Issuer</dt>
+          <dd id="issuerResult" class="value-output">-</dd>
+        </div>
+        <div class="value-row">
+          <dt class="value-label">Audience</dt>
+          <dd id="audienceResult" class="value-output">-</dd>
+        </div>
+        <div class="value-row">
+          <dt class="value-label">Issued at</dt>
+          <dd id="issuedAtResult" class="value-output">-</dd>
+        </div>
+        <div class="value-row">
+          <dt class="value-label">Not before</dt>
+          <dd id="notBeforeResult" class="value-output">-</dd>
+        </div>
+        <div class="value-row">
+          <dt class="value-label">Expires</dt>
+          <dd id="expiresResult" class="value-output">-</dd>
+        </div>
+        <div class="value-row">
+          <dt class="value-label">Time status</dt>
+          <dd id="timeStatusResult" class="value-output">-</dd>
+        </div>
         </dl>
       </section>
     </section>
 
-    <section id="encodeView" class="mode-view" hidden>
-      <section class="toolbar encode-toolbar" aria-label="JWT encode controls">
-        <button id="encodeBtn" type="button">Encode token</button>
+    <section id="encodeView" role="tabpanel" aria-labelledby="encodeModeBtn" hidden>
+      <section class="toolbar" aria-label="JWT encode controls">
+        <button id="encodeBtn" class="primary-button" type="button">Encode token</button>
+        <p id="encodeResult" class="status neutral" aria-live="polite"></p>
       </section>
 
-      <section class="result-grid encode-grid" aria-label="JWT encoder input">
-        <article class="encode-field panel">
+      <section class="result-grid" aria-label="JWT encoder input">
+        <article class="panel">
           <div class="panel-header">
             <h2>Header JSON</h2>
           </div>
-          <textarea id="encodeHeaderInput" class="encode-json" spellcheck="false">{
+          <textarea id="encodeHeaderInput" class="encode-json" spellcheck="false" aria-label="Header JSON">{
   "alg": "none",
   "typ": "JWT"
 }</textarea>
         </article>
-        <article class="encode-field panel">
+        <article class="panel">
           <div class="panel-header">
             <h2>Payload JSON</h2>
           </div>
-          <textarea id="encodePayloadInput" class="encode-json" spellcheck="false">{
+          <textarea id="encodePayloadInput" class="encode-json" spellcheck="false" aria-label="Payload JSON">{
   "null": null,
   "boolean": [
     true,
@@ -176,15 +178,13 @@
         </article>
       </section>
 
-      <p id="encodeResult" class="verify-result encode-result neutral" aria-live="polite">Encode supports unsigned tokens, HMAC secrets, and PEM PKCS#8 private keys.</p>
-
       <section class="jwt-grid" aria-label="JWT signature settings and generated token">
-        <article class="panel generated-token-panel" aria-label="Generated JWT token">
+        <article class="panel">
           <div class="panel-header">
             <h2>Generated token</h2>
             <button id="copyGeneratedTokenBtn" class="plain-button" type="button">Copy</button>
           </div>
-          <pre id="generatedTokenOutput" class="generated-token" aria-label="Generated JWT token output"></pre>
+          <pre id="generatedTokenOutput" class="generated-token" tabindex="0" role="region" aria-label="Generated JWT token output"></pre>
         </article>
 
         <article class="panel">
@@ -208,10 +208,11 @@
                 <option value="ES256">ES256</option>
                 <option value="ES384">ES384</option>
                 <option value="ES512">ES512</option>
+                <option value="EdDSA">EdDSA (Ed25519)</option>
               </select>
             </div>
             <div class="field">
-              <label for="encodeSecret">Secret or PKCS#8 private key</label>
+              <label for="encodeSecret">Secret, PEM PKCS#8 private key or private JWK</label>
               <textarea id="encodeSecret" class="key-input" spellcheck="false" autocomplete="off"></textarea>
             </div>
           </div>
@@ -219,26 +220,21 @@
       </section>
     </section>
 
-    <section class="panel supported-panel" aria-label="Supported JWT features">
-      <div class="panel-header">
-        <h2>Supported features</h2>
-      </div>
-      <ul class="supported-list">
-        <li>Decodes standard three-part JWT tokens locally.</li>
-        <li>Displays header, payload, registered claims, and token time status.</li>
-        <li>Verifies HMAC signatures with shared secrets: HS256, HS384, HS512.</li>
-        <li>Verifies RSA public-key signatures with PEM public keys: RS256, RS384, RS512.</li>
-        <li>Verifies RSA-PSS public-key signatures with PEM public keys: PS256, PS384, PS512.</li>
-        <li>Verifies ECDSA public-key signatures with PEM public keys: ES256, ES384, ES512.</li>
-        <li>Encodes unsigned tokens, HMAC-signed tokens, RSA/RSA-PSS-signed tokens, and ECDSA-signed tokens.</li>
-        <li>Signs with HMAC secrets for HS256, HS384, HS512.</li>
-        <li>Signs with PEM PKCS#8 private keys for RS256, RS384, RS512, PS256, PS384, PS512, ES256, ES384, ES512.</li>
-        <li>Validates HMAC signing key length before encode: 256 bits for HS256, 384 bits for HS384, 512 bits for HS512.</li>
+    <details class="supported">
+      <summary>Supported algorithms and keys</summary>
+      <ul>
+        <li>HMAC with a shared secret: HS256, HS384, HS512. Signing needs a secret of at least 256, 384 or 512 bits.</li>
+        <li>RSA: RS256, RS384, RS512, PS256, PS384, PS512.</li>
+        <li>ECDSA: ES256, ES384, ES512. EdDSA: Ed25519.</li>
+        <li>Verify with a PEM public key (<code>BEGIN PUBLIC KEY</code>), a JWK, or a JWK Set matched by <code>kid</code>.</li>
+        <li>Sign with a PEM PKCS#8 private key (<code>BEGIN PRIVATE KEY</code>) or a private JWK.</li>
+        <li>Unsigned tokens with alg <code>none</code>. Encrypted tokens (JWE) are not supported.</li>
       </ul>
-    </section>
+    </details>
   </main>
 
   <script src="../assets/toolkit/tool.js"></script>
+  <script src="../assets/toolkit/json.js"></script>
   <script src="./js/app.js"></script>
 </body>
 </html>

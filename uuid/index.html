@@ -2,66 +2,66 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Generate secure UUID v4 / v7 values and validate UUID v1-8 strings locally in your browser.">
+  <meta name="description" content="Generate UUID v4 and v7 values and inspect any UUID locally in your browser.">
+  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff">
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#1a1f25">
   <title>UUID Generator</title>
-  <link rel="icon" type="image/x-icon" href="../img/favicon.png">
+  <link rel="icon" type="image/png" href="../img/favicon.png">
+  <link rel="apple-touch-icon" href="../img/icon-192.png">
+  <link rel="manifest" href="../manifest.webmanifest">
   <link rel="stylesheet" href="../assets/toolkit/tool.css">
   <link rel="stylesheet" href="./css/style.css">
+  <script src="../assets/toolkit/theme.js"></script>
 </head>
 <body>
   <header class="topbar">
     <div>
       <h1>UUID Generator</h1>
-      <p>Generate secure UUID v4 / v7 values and validate UUID v1-8 strings locally in your browser.</p>
+      <p>Generate UUID v4 and v7 values and inspect any UUID locally in your browser.</p>
     </div>
     <div class="topbar-actions">
       <a class="home-link" href="../index.html">All tools</a>
-      <button id="themeToggle" class="theme-toggle" type="button" aria-pressed="false">Dark</button>
+      <button id="themeToggle" class="theme-toggle" type="button">Theme: auto</button>
     </div>
+    <nav id="toolNav" class="tool-nav" data-current="uuid" aria-label="Tools"></nav>
   </header>
 
   <main class="app">
     <section class="toolbar" aria-label="UUID controls">
-      <button id="generateBtn" type="button">Generate UUID v4</button>
-      <button id="generateV7Btn" type="button">Generate UUID v7</button>
-    </section>
-
-    <section id="status" class="status neutral" aria-live="polite">
-      Generate or validate a UUID.
+      <button id="generateBtn" class="primary-button" type="button">Generate v4</button>
+      <button id="generateV7Btn" class="primary-button" type="button">Generate v7</button>
+      <label class="count-field">How many <input id="countInput" type="number" min="1" max="1000" value="1"></label>
+      <p id="status" class="status neutral" aria-live="polite">Generate or validate a UUID.</p>
     </section>
 
     <section class="tool-grid" aria-label="UUID generator and validator">
       <article class="panel">
         <div class="panel-header">
-          <h2>Generated UUID</h2>
+          <h2>Generated</h2>
           <button id="copyGeneratedBtn" class="plain-button" type="button">Copy</button>
         </div>
-        <div class="uuid-output-wrap">
-          <output id="uuidResult" class="uuid-output mono"></output>
-        </div>
+        <output id="uuidResult" class="uuid-output mono" tabindex="0" aria-label="Generated UUIDs" aria-live="off"></output>
       </article>
 
       <article class="panel">
         <div class="panel-header">
-          <h2>Validate UUID</h2>
+          <h2>Validate</h2>
         </div>
         <div class="panel-body">
           <div class="field">
             <label for="uuidInput">UUID</label>
-            <div class="inline-form">
-              <input id="uuidInput" class="mono" type="text" autocomplete="off" spellcheck="false">
-              <button id="validateBtn" type="button">Validate</button>
-            </div>
+            <input id="uuidInput" class="mono" type="text" autocomplete="off" spellcheck="false">
           </div>
-          <p id="validationResult" class="validation-result neutral" aria-live="polite">Paste a UUID to validate.</p>
+          <p id="validationResult" class="status neutral" aria-live="polite">Paste a UUID to validate.</p>
         </div>
       </article>
     </section>
 
-    <section class="panel" aria-label="UUID time details">
+    <section class="panel" aria-label="UUID details">
       <div class="panel-header">
-        <h2>UUID details</h2>
+        <h2>Details</h2>
       </div>
       <dl class="value-list">
         <div class="value-row">

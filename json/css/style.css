@@ -1,73 +1,10 @@
-textarea,
+.panel > textarea,
 .json-output {
   min-height: 70vh;
-  margin: 0;
-  border: 0;
-}
-
-textarea {
-  border-radius: 0 0 8px 8px;
-}
-
-textarea:focus {
-  outline: 2px solid rgba(31, 111, 235, 0.18);
-  outline-offset: -2px;
-}
-
-.json-output {
-  padding: 0.75rem;
-  overflow: auto;
-  background: var(--editor);
-  white-space: pre;
-}
-
-.json-output.wordwrap {
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
-.key {
-  color: #0b5394;
-}
-
-.string {
-  color: #247a3d;
-}
-
-.number {
-  color: #8a4f9e;
-}
-
-.boolean {
-  color: #a05a00;
-}
-
-.null {
-  color: #6b7280;
-}
-
-:root[data-theme="dark"] .key {
-  color: #8cc7ff;
-}
-
-:root[data-theme="dark"] .string {
-  color: #8bd79f;
-}
-
-:root[data-theme="dark"] .number {
-  color: #d5a7ff;
-}
-
-:root[data-theme="dark"] .boolean {
-  color: #ffc878;
-}
-
-:root[data-theme="dark"] .null {
-  color: #aeb7c4;
 }
 
 @media (max-width: 850px) {
-  textarea,
+  .panel > textarea,
   .json-output {
     min-height: 20rem;
   }

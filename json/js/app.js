@@ -6,128 +6,110 @@
   var status = ToolKit.$("status");
   var lastOutput = "";
 
-  function parseInput() {
-    var value = sourceInput.value;
+  function describeDuplicates(paths) {
+    var shown = paths.slice(0, 3).join(", ");
 
-    if (value.trim() === "") {
-      return { ok: false, empty: true, error: "Empty input" };
-    }
-
-    try {
-      return { ok: true, value: JSON.parse(value) };
-    } catch (error) {
-      return { ok: false, empty: false, error: error.message };
-    }
-  }
-
-  function highlightJson(json) {
-    return ToolKit.escapeHtml(json).replace(/("(?:\\.|[^"\\])*")(\s*:)?|\b(true|false|null)\b|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/g, function (match, stringPart, colonPart) {
-      if (stringPart) {
-        if (colonPart) {
-          return '<span class="key">' + stringPart + "</span>" + colonPart;
-        }
-        return '<span class="string">' + stringPart + "</span>";
-      }
-      if (match === "true" || match === "false") {
-        return '<span class="boolean">' + match + "</span>";
-      }
-      if (match === "null") {
-        return '<span class="null">' + match + "</span>";
-      }
-      return '<span class="number">' + match + "</span>";
-    });
-  }
-
-  function renderFormatted(value) {
-    lastOutput = JSON.stringify(value, null, 2);
-    formattedOutput.innerHTML = highlightJson(lastOutput);
-    ToolKit.setStatus(status, "ok", "JSON is valid.");
+    return "Valid JSON, but with duplicate keys: " + shown + (paths.length > 3 ? " and " + (paths.length - 3) + " more" : "") + ".";
   }
 
   function render() {
-    var result = parseInput();
+    var result = ToolJson.parse(sourceInput.value);
+
+    if (!result.ok) {
+      lastOutput = "";
+      formattedOutput.textContent = "";
+      if (result.empty) {
+        ToolKit.setStatus(status, "neutral", "Paste JSON to validate and format.");
+      } else {
+        ToolKit.setStatus(status, "error", "Invalid JSON: " + result.error);
+      }
+      return result;
+    }
+
+    lastOutput = ToolJson.format(result.value);
+    formattedOutput.innerHTML = ToolJson.highlight(result.value);
+    if (result.duplicates.length > 0) {
+      ToolKit.setStatus(status, "warning", describeDuplicates(result.duplicates));
+    } else {
+      ToolKit.setStatus(status, "ok", "JSON is valid.");
+    }
+    return result;
+  }
+
+  function rewriteInput(write) {
+    var result = render();
 
     if (result.ok) {
-      renderFormatted(result.value);
-      return;
-    }
-
-    lastOutput = "";
-    formattedOutput.textContent = "";
-
-    if (result.empty) {
-      ToolKit.setStatus(status, "neutral", "Paste JSON to validate and format.");
-    } else {
-      ToolKit.setStatus(status, "error", "Invalid JSON: " + result.error);
+      sourceInput.value = write(result.value);
     }
   }
 
-  function replaceInput(value) {
-    sourceInput.value = value;
-    render();
-  }
+  // Removes characters you cannot see and rarely mean to have. Other Unicode
+  // text is kept, including the joiners that emoji and some scripts need.
+  function cleanText(text) {
+    var output = "";
+    var removed = 0;
+    var inString = false;
+    var char;
 
-  function formatInput() {
-    var result = parseInput();
+    for (var i = 0; i < text.length; i += 1) {
+      char = text[i];
 
-    if (!result.ok) {
-      render();
-      return;
+      if (inString && char === "\\") {
+        output += char + (text[i + 1] || "");
+        i += 1;
+      } else if (/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\u200b\u2060\ufeff]/.test(char)) {
+        removed += 1;
+      } else if (inString && char === "\t") {
+        output += "\\t";
+        removed += 1;
+      } else if (!inString && /[\u200c-\u200f\u2028\u2029]/.test(char)) {
+        removed += 1;
+      } else if (!inString && /[\u00a0\u2000-\u200a\u202f\u205f\u3000]/.test(char)) {
+        output += " ";
+        removed += 1;
+      } else {
+        if (char === '"') {
+          inString = !inString;
+        }
+        output += char;
+      }
     }
 
-    replaceInput(JSON.stringify(result.value, null, 2));
-  }
-
-  function minifyInput() {
-    var result = parseInput();
-
-    if (!result.ok) {
-      render();
-      return;
-    }
-
-    replaceInput(JSON.stringify(result.value));
+    return { text: output, removed: removed };
   }
 
   function cleanInput() {
-    replaceInput(sourceInput.value.replace(/[^\x0A\x0D\x20-\x7E]*/g, ""));
-  }
+    var cleaned = cleanText(sourceInput.value);
+    var message = cleaned.removed === 0
+      ? "Nothing to clean."
+      : "Cleaned " + cleaned.removed + " character" + (cleaned.removed === 1 ? "" : "s") + ".";
 
-  function copyOutput(button) {
-    if (!lastOutput) {
-      return;
+    sourceInput.value = cleaned.text;
+    if (!render().empty) {
+      status.textContent = message + " " + status.textContent;
     }
-
-    ToolKit.copyText(lastOutput, button, formattedOutput);
-  }
-
-  function toggleWordWrap(button) {
-    var isWrapped = formattedOutput.classList.toggle("wordwrap");
-
-    button.setAttribute("aria-pressed", String(isWrapped));
-    button.classList.toggle("primary-button", isWrapped);
   }
 
   ToolKit.$("formatBtn").addEventListener("click", function () {
-    formatInput();
+    rewriteInput(ToolJson.format);
   });
-
-  ToolKit.$("minifyBtn").addEventListener("click", minifyInput);
-
+  ToolKit.$("minifyBtn").addEventListener("click", function () {
+    rewriteInput(ToolJson.minify);
+  });
   ToolKit.$("cleanBtn").addEventListener("click", cleanInput);
-
   ToolKit.$("wrapBtn").addEventListener("click", function (event) {
-    toggleWordWrap(event.currentTarget);
-  });
+    var isWrapped = formattedOutput.classList.toggle("wordwrap");
 
+    event.currentTarget.setAttribute("aria-pressed", String(isWrapped));
+  });
   ToolKit.$("copyOutputBtn").addEventListener("click", function (event) {
-    copyOutput(event.currentTarget);
+    ToolKit.copyText(lastOutput, event.currentTarget, formattedOutput);
   });
-
   ToolKit.$("clearInputBtn").addEventListener("click", function () {
-    replaceInput("");
+    sourceInput.value = "";
+    render();
   });
-
   sourceInput.addEventListener("input", render);
 
   render();

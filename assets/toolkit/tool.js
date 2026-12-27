@@ -1,6 +1,18 @@
 (function (global) {
   "use strict";
 
+  var scriptUrl = document.currentScript ? document.currentScript.src : "";
+  var themes = ["auto", "light", "dark"];
+  var flashTimers = new WeakMap();
+  var tools = [
+    ["json", "JSON"],
+    ["json_compare", "Compare"],
+    ["base64", "Base64"],
+    ["jwt", "JWT"],
+    ["uuid", "UUID"],
+    ["timestamp", "Time"]
+  ];
+
   function $(id) {
     return document.getElementById(id);
   }
@@ -19,6 +31,11 @@
   }
 
   function selectContents(element) {
+    if (typeof element.select === "function") {
+      element.select();
+      return;
+    }
+
     var selection = window.getSelection();
     var range = document.createRange();
 
@@ -28,12 +45,21 @@
   }
 
   function flashButton(button, text) {
-    var original = button.textContent;
+    var active = flashTimers.get(button);
+    var original = active ? active.original : button.textContent;
+
+    if (active) {
+      window.clearTimeout(active.timer);
+    }
 
     button.textContent = text;
-    window.setTimeout(function () {
-      button.textContent = original;
-    }, 900);
+    flashTimers.set(button, {
+      original: original,
+      timer: window.setTimeout(function () {
+        button.textContent = original;
+        flashTimers.delete(button);
+      }, 900)
+    });
   }
 
   function copyText(text, button, fallbackElement) {
@@ -89,60 +115,78 @@
     return date instanceof Date && !Number.isNaN(date.getTime());
   }
 
-  function getStoredTheme() {
-    try {
-      return global.localStorage.getItem("tool-theme");
-    } catch (error) {
-      return null;
-    }
-  }
-
   function storeTheme(theme) {
     try {
-      global.localStorage.setItem("tool-theme", theme);
+      if (theme === "auto") {
+        global.localStorage.removeItem("tool-theme");
+      } else {
+        global.localStorage.setItem("tool-theme", theme);
+      }
     } catch (error) {
       return;
     }
   }
 
-  function prefersDarkTheme() {
-    return global.matchMedia && global.matchMedia("(prefers-color-scheme: dark)").matches;
-  }
-
-  function getInitialTheme() {
-    var storedTheme = getStoredTheme();
-
-    if (storedTheme === "dark" || storedTheme === "light") {
-      return storedTheme;
-    }
-
-    return prefersDarkTheme() ? "dark" : "light";
-  }
-
   function applyTheme(theme, button) {
-    document.documentElement.setAttribute("data-theme", theme);
-
-    if (button) {
-      button.textContent = theme === "dark" ? "Light" : "Dark";
-      button.setAttribute("aria-pressed", String(theme === "dark"));
+    if (theme === "auto") {
+      document.documentElement.removeAttribute("data-theme");
+    } else {
+      document.documentElement.setAttribute("data-theme", theme);
     }
+
+    button.textContent = "Theme: " + theme;
   }
 
+  // assets/toolkit/theme.js has already applied the saved theme.
   function initThemeToggle() {
     var button = $("themeToggle");
-    var initialTheme = getInitialTheme();
-
-    applyTheme(initialTheme, button);
+    var current = document.documentElement.getAttribute("data-theme") || "auto";
 
     if (!button) {
       return;
     }
 
+    applyTheme(current, button);
     button.addEventListener("click", function () {
-      var nextTheme = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
+      current = themes[(themes.indexOf(current) + 1) % themes.length];
+      applyTheme(current, button);
+      storeTheme(current);
+    });
+  }
 
-      applyTheme(nextTheme, button);
-      storeTheme(nextTheme);
+  function initToolNav() {
+    var nav = $("toolNav");
+    var current;
+
+    if (!nav) {
+      return;
+    }
+
+    tools.forEach(function (tool) {
+      var link = document.createElement("a");
+
+      link.href = "../" + tool[0] + "/index.html";
+      link.textContent = tool[1];
+      if (nav.getAttribute("data-current") === tool[0]) {
+        link.setAttribute("aria-current", "page");
+        current = link;
+      }
+      nav.appendChild(link);
+    });
+
+    // On narrow screens the list scrolls sideways.
+    if (current) {
+      nav.scrollLeft = current.offsetLeft - nav.offsetLeft;
+    }
+  }
+
+  function initOffline() {
+    if (!scriptUrl || !global.isSecureContext || !global.navigator.serviceWorker) {
+      return;
+    }
+
+    global.navigator.serviceWorker.register(new URL("../../sw.js", scriptUrl)).catch(function () {
+      // The tools work without it; only offline use is lost.
     });
   }
 
@@ -153,11 +197,12 @@
     flashButton: flashButton,
     formatLocalDate: formatLocalDate,
     isValidDate: isValidDate,
-    initThemeToggle: initThemeToggle,
     selectContents: selectContents,
     setStatus: setStatus,
     zeroPad: zeroPad
   };
 
   initThemeToggle();
+  initToolNav();
+  initOffline();
 }(window));

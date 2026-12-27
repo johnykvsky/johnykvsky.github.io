@@ -2,12 +2,18 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Convert Unix timestamps and human-readable dates locally in your browser.">
+  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff">
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#1a1f25">
   <title>Timestamp Converter</title>
-  <link rel="icon" type="image/x-icon" href="../img/favicon.png">
+  <link rel="icon" type="image/png" href="../img/favicon.png">
+  <link rel="apple-touch-icon" href="../img/icon-192.png">
+  <link rel="manifest" href="../manifest.webmanifest">
   <link rel="stylesheet" href="../assets/toolkit/tool.css">
   <link rel="stylesheet" href="./css/style.css">
+  <script src="../assets/toolkit/theme.js"></script>
 </head>
 <body>
   <header class="topbar">
@@ -17,51 +23,57 @@
     </div>
     <div class="topbar-actions">
       <a class="home-link" href="../index.html">All tools</a>
-      <button id="themeToggle" class="theme-toggle" type="button" aria-pressed="false">Dark</button>
+      <button id="themeToggle" class="theme-toggle" type="button">Theme: auto</button>
     </div>
+    <nav id="toolNav" class="tool-nav" data-current="timestamp" aria-label="Tools"></nav>
   </header>
 
   <main class="app">
     <section class="toolbar" aria-label="Timestamp controls">
-      <button id="nowBtn" type="button">Now</button>
-    </section>
-
-    <section id="status" class="status neutral" aria-live="polite">
-      Enter a timestamp or date to convert.
+      <button id="nowBtn" class="primary-button" type="button">Now</button>
+      <label class="zone-field">Time zone <select id="zoneSelect"></select></label>
+      <p id="status" class="status neutral" aria-live="polite">Enter a timestamp or date to convert.</p>
     </section>
 
     <section class="tool-grid" aria-label="Timestamp conversion inputs">
       <article class="panel">
         <div class="panel-header">
           <h2>Timestamp to date</h2>
-          <button id="copySecondsBtn" class="plain-button" type="button">Copy</button>
+          <button id="copyDateBtn" class="plain-button" type="button">Copy date</button>
         </div>
         <div class="panel-body">
           <div class="field">
             <label for="timestampInput">Unix timestamp</label>
-            <div class="inline-form">
-              <input id="timestampInput" class="mono" type="text" inputmode="numeric" autocomplete="off">
+            <div class="inline-form timestamp-form">
+              <input id="timestampInput" class="mono" type="text" autocomplete="off" spellcheck="false">
+              <select id="unitSelect" aria-label="Timestamp unit">
+                <option value="auto" selected>Detect unit</option>
+                <option value="s">Seconds</option>
+                <option value="ms">Milliseconds</option>
+                <option value="us">Microseconds</option>
+                <option value="ns">Nanoseconds</option>
+              </select>
               <button id="timestampBtn" type="button">Convert</button>
             </div>
           </div>
-          <p class="muted compact-text">Seconds and milliseconds are accepted.</p>
+          <p class="hint">The unit is detected from the size of the number. Pick one if the guess is wrong.</p>
         </div>
       </article>
 
       <article class="panel">
         <div class="panel-header">
           <h2>Date to timestamp</h2>
-          <button id="copyLocalBtn" class="plain-button" type="button">Copy</button>
+          <button id="copyTimestampBtn" class="plain-button" type="button">Copy timestamp</button>
         </div>
         <div class="panel-body">
           <div class="field">
             <label for="dateInput">Date and time</label>
             <div class="inline-form">
-              <input id="dateInput" class="mono" type="text" autocomplete="off">
+              <input id="dateInput" class="mono" type="text" autocomplete="off" spellcheck="false">
               <button id="dateBtn" type="button">Convert</button>
             </div>
           </div>
-          <p class="muted compact-text">Examples: 2026-08-05 14:30:00, 2026-08-05T14:30:00Z, 2026-08-05 14:30:00 +02:00.</p>
+          <p class="hint">Examples: 2027-08-05, 2027-08-05 14:30:00, 2027-08-05T14:30:00Z, 2027-08-05 14:30:00 +02:00. Dates without an offset use the selected time zone.</p>
         </div>
       </article>
     </section>
@@ -72,29 +84,29 @@
       </div>
       <dl class="value-list">
         <div class="value-row">
-          <dt class="value-label">Local time</dt>
+          <dt class="value-label">Selected zone</dt>
           <dd id="localResult" class="value-output">-</dd>
-          <button id="copyLocalResultBtn" class="plain-button" type="button">Copy</button>
+          <dd><button id="copyLocalResultBtn" class="plain-button" type="button" aria-label="Copy Selected zone">Copy</button></dd>
         </div>
         <div class="value-row">
           <dt class="value-label">UTC time</dt>
           <dd id="utcResult" class="value-output">-</dd>
-          <button id="copyUtcResultBtn" class="plain-button" type="button">Copy</button>
+          <dd><button id="copyUtcResultBtn" class="plain-button" type="button" aria-label="Copy UTC time">Copy</button></dd>
         </div>
         <div class="value-row">
           <dt class="value-label">ISO</dt>
           <dd id="isoResult" class="value-output">-</dd>
-          <button id="copyIsoResultBtn" class="plain-button" type="button">Copy</button>
+          <dd><button id="copyIsoResultBtn" class="plain-button" type="button" aria-label="Copy ISO">Copy</button></dd>
         </div>
         <div class="value-row">
           <dt class="value-label">Unix seconds</dt>
           <dd id="secondsResult" class="value-output">-</dd>
-          <button id="copySecondsResultBtn" class="plain-button" type="button">Copy</button>
+          <dd><button id="copySecondsResultBtn" class="plain-button" type="button" aria-label="Copy Unix seconds">Copy</button></dd>
         </div>
         <div class="value-row">
           <dt class="value-label">Unix milliseconds</dt>
           <dd id="millisecondsResult" class="value-output">-</dd>
-          <button id="copyMillisecondsResultBtn" class="plain-button" type="button">Copy</button>
+          <dd><button id="copyMillisecondsResultBtn" class="plain-button" type="button" aria-label="Copy Unix milliseconds">Copy</button></dd>
         </div>
       </dl>
     </section>

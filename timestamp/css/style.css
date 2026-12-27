@@ -1,13 +1,29 @@
-.panel-body {
-  padding: 0.75rem;
+.timestamp-form {
+  grid-template-columns: minmax(0, 1fr) 9.5rem auto;
 }
 
-.compact-text {
-  margin: 0;
-  font-size: 0.86rem;
+.zone-field {
+  display: flex;
+  min-width: 0;
+  gap: 0.5rem;
+  align-items: center;
+  color: var(--muted);
+  font-size: 0.875rem;
+  white-space: nowrap;
 }
 
-.value-list dd,
-.value-list dt {
-  margin: 0;
+.zone-field select {
+  width: 15rem;
+  min-width: 0;
+  color: var(--text);
+}
+
+@media (max-width: 520px) {
+  .timestamp-form {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .timestamp-form input {
+    grid-column: 1 / -1;
+  }
 }

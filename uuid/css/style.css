@@ -1,41 +1,22 @@
-.panel-body {
-  padding: 0.75rem;
+.count-field {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  color: var(--muted);
+  font-size: 0.875rem;
 }
 
-.uuid-output-wrap {
-  padding: 1rem;
+.count-field input {
+  width: 5.5rem;
+  color: var(--text);
 }
 
 .uuid-output {
   display: block;
-  min-height: 2.5rem;
+  flex: 1 1 auto;
+  max-height: 24rem;
+  padding: 0.75rem;
+  overflow: auto;
   overflow-wrap: anywhere;
-  font-size: clamp(1rem, 2vw, 1.45rem);
-  line-height: 1.35;
-}
-
-.validation-result {
-  margin: 0;
-  padding: 0.55rem 0.65rem;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  color: var(--muted);
-  background: var(--editor);
-}
-
-.validation-result.ok {
-  color: var(--ok-text);
-  border-color: rgba(38, 115, 59, 0.35);
-  background: var(--surface);
-}
-
-.validation-result.error {
-  color: var(--error-text);
-  border-color: rgba(164, 32, 32, 0.35);
-  background: var(--error-bg);
-}
-
-.value-list dd,
-.value-list dt {
-  margin: 0;
+  white-space: pre-wrap;
 }

@@ -2,41 +2,46 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Encode and decode Base64 strings locally in your browser.">
+  <meta name="description" content="Encode and decode Base64 text and files locally in your browser.">
+  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff">
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#1a1f25">
   <title>Base64 Encoder / Decoder</title>
-  <link rel="icon" type="image/x-icon" href="../img/favicon.png">
+  <link rel="icon" type="image/png" href="../img/favicon.png">
+  <link rel="apple-touch-icon" href="../img/icon-192.png">
+  <link rel="manifest" href="../manifest.webmanifest">
   <link rel="stylesheet" href="../assets/toolkit/tool.css">
   <link rel="stylesheet" href="./css/style.css">
+  <script src="../assets/toolkit/theme.js"></script>
 </head>
 <body>
   <header class="topbar">
     <div>
       <h1>Base64 Encoder / Decoder</h1>
-      <p>Encode and decode Base64 strings locally in your browser.</p>
+      <p>Encode and decode Base64 text and files locally in your browser.</p>
     </div>
     <div class="topbar-actions">
       <a class="home-link" href="../index.html">All tools</a>
-      <button id="themeToggle" class="theme-toggle" type="button" aria-pressed="false">Dark</button>
+      <button id="themeToggle" class="theme-toggle" type="button">Theme: auto</button>
     </div>
+    <nav id="toolNav" class="tool-nav" data-current="base64" aria-label="Tools"></nav>
   </header>
 
   <main class="app">
     <section class="toolbar" aria-label="Base64 controls">
+      <button id="openFileBtn" class="primary-button" type="button">Encode a file</button>
+      <input id="fileInput" type="file" aria-label="File to encode" hidden>
       <button id="clearBtn" type="button">Clear</button>
-    </section>
-
-    <section id="status" class="status neutral" aria-live="polite">
-      Edit either panel to encode or decode.
+      <label class="check-label"><input id="urlSafeInput" type="checkbox"> URL-safe output</label>
+      <p id="status" class="status neutral" aria-live="polite">Edit either panel to encode or decode.</p>
     </section>
 
     <section class="editor-grid" aria-label="Base64 encoder and decoder">
       <article class="panel">
         <div class="panel-header">
           <h2>Encoded</h2>
-          <div class="panel-actions">
-            <button id="copyEncodedBtn" class="plain-button" type="button">Copy</button>
-          </div>
+          <button id="copyEncodedBtn" class="plain-button" type="button">Copy</button>
         </div>
         <textarea id="encodedInput" spellcheck="false" aria-label="Base64 encoded input">eyJudWxsIjpudWxsLCJib29sZWFuIjpbdHJ1ZSxmYWxzZV0sIm51bWJlciI6WzAsMS41LDJlNCwtMTIzNDU2Nzg5MF0sInN0cmluZ3MiOnsiZmlyc3RuYW1lIjoiSmFuZSIsImxhc3RuYW1lIjoiR3JheSIsImhvYmJpZXMiOlsiWC1SYXkiLCJGbHlpbmciLHsidGVhbXMiOlsiWC1NZW4iLCJNdXRhbnRzIl19XSwiYWRkcmVzcyI6InVua25vd24ifX0=</textarea>
       </article>
@@ -45,6 +50,7 @@
         <div class="panel-header">
           <h2>Decoded</h2>
           <div class="panel-actions">
+            <button id="downloadBtn" class="plain-button" type="button">Download</button>
             <button id="copyDecodedBtn" class="plain-button" type="button">Copy</button>
           </div>
         </div>

@@ -2,65 +2,82 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Browser-based developer tools for UUIDs, timestamps, JSON, JSON comparison, Base64, and JWTs.">
+  <meta name="description" content="Browser-based developer tools for JSON, JSON comparison, Base64, JWTs, UUIDs, and timestamps.">
+  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff">
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#1a1f25">
   <meta name="author" content="Johny Kvsky">
-  <meta name="keywords" content="JavaScript, epoch, timestamp, converter, uuid, uuidv4, uuidv7, json, linter, formatter, parser, compare, base64, encode, decode, jwt, token, validator">
   <title>Johny Kvsky DevTools</title>
-  <link rel="icon" type="image/x-icon" href="./img/favicon.png">
+  <link rel="icon" type="image/png" href="./img/favicon.png">
+  <link rel="apple-touch-icon" href="./img/icon-192.png">
+  <link rel="manifest" href="./manifest.webmanifest">
   <link rel="stylesheet" href="./assets/toolkit/tool.css">
   <link rel="stylesheet" href="./assets/index.css">
+  <script src="./assets/toolkit/theme.js"></script>
 </head>
 <body>
   <header class="topbar">
     <div>
       <h1>Johny Kvsky DevTools</h1>
-      <p>Small browser-based tools for working with common developer data formats.</p>
+      <p>Everything runs in your browser. Nothing you paste is sent anywhere.</p>
     </div>
     <div class="topbar-actions">
       <a class="home-link" href="https://github.com/johnykvsky/johnykvsky.github.io">GitHub</a>
-      <button id="themeToggle" class="theme-toggle" type="button" aria-pressed="false">Dark</button>
+      <button id="themeToggle" class="theme-toggle" type="button">Theme: auto</button>
     </div>
   </header>
 
   <main class="app">
+    <input id="toolSearch" class="tool-search" type="search" placeholder="Find a tool" aria-label="Find a tool" autocomplete="off">
+
     <section class="tools-grid" aria-label="Available tools">
-      <article class="tool-card">
-        <h2><a href="./uuid/">UUID Generator</a></h2>
-        <p>Generate secure UUID v4 / v7 values, validate UUID v1-8 strings, and inspect time details for time-based UUIDs.</p>
-      </article>
-
-      <article class="tool-card">
-        <h2><a href="./timestamp/">Timestamp Converter</a></h2>
-        <p>Convert Unix timestamps and human-readable dates, including timezone-aware date entries, locally in your browser.</p>
-      </article>
-
-      <article class="tool-card">
+      <article class="tool-card" data-keywords="lint pretty print beautify parser validator">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4H7a2 2 0 0 0-2 2v4l-2 2 2 2v4a2 2 0 0 0 2 2h1M16 4h1a2 2 0 0 1 2 2v4l2 2-2 2v4a2 2 0 0 1-2 2h-1"/></svg>
         <h2><a href="./json/">JSON Formatter</a></h2>
-        <p>Validate, format, minify, clean, wrap, and copy JSON output with syntax highlighting.</p>
+        <p>Validate, format and minify. Big numbers stay exact.</p>
       </article>
 
-      <article class="tool-card">
+      <article class="tool-card" data-keywords="diff difference">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6v16H4zM14 4h6v16h-6zM16 9h2M17 8v2M6 9h2M6 14h2M16 14h2"/></svg>
         <h2><a href="./json_compare/">JSON Compare</a></h2>
-        <p>Validate and compare two JSON documents with formatted output, highlighted differences, and a change list.</p>
+        <p>See what was added, removed or changed between two documents.</p>
       </article>
 
-      <article class="tool-card">
+      <article class="tool-card" data-keywords="base64url binary decode encode">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h13l-3-3M20 16H7l3 3"/></svg>
         <h2><a href="./base64/">Base64 Encoder / Decoder</a></h2>
-        <p>Encode and decode Base64 strings locally with live linked encoded and decoded panels.</p>
+        <p>Text and files, standard or URL-safe.</p>
       </article>
 
-      <article class="tool-card">
+      <article class="tool-card" data-keywords="json web token jwk jwks hmac rsa ecdsa eddsa bearer">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="M11 12l8-8M16 7l3 3"/></svg>
         <h2><a href="./jwt/">JWT Encoder / Decoder</a></h2>
-        <p>Decode JWTs, inspect time claims, verify signatures, and encode unsigned, HMAC, RSA, or ECDSA signed tokens locally.</p>
+        <p>Read claims, verify signatures and sign tokens.</p>
       </article>
 
-      <article class="tool-card">
-        <h2><a href="./equity_calculator/">Texas Hold'em Poker Chances & Equity Calculator</a></h2>
-        <p>A fast, lightweight, and cryptographically secure Texas Hold'em poker odds and equity calculator built with pure vanilla web technologies</p>
+      <article class="tool-card" data-keywords="guid random identifier uuidv4 uuidv7">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4L7 20M17 4l-2 16M4 9h16M4 15h16"/></svg>
+        <h2><a href="./uuid/">UUID Generator</a></h2>
+        <p>Create v4 or v7, one or a thousand. Inspect any version.</p>
+      </article>
+
+      <article class="tool-card" data-keywords="epoch date timezone seconds milliseconds">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg>
+        <h2><a href="./timestamp/">Timestamp Converter</a></h2>
+        <p>Unix time to dates and back, in any time zone.</p>
+      </article>
+
+      <article class="tool-card wide-card" data-keywords="linux desktop egui file manager paint image markdown notes editor subtitles music disk download cherrust disker imge mdv midrust paintrust rget rustbeef srtrust subeditor subnotepad wincom">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3zM3 9h18M7 13l2 1.5L7 16M12 16h4"/></svg>
+        <h2><a href="./apps/">Rust apps for Linux</a></h2>
+        <p>File managers, editors, a music player and more. Small, fast and open source.</p>
       </article>
     </section>
+    <p id="noTools" class="no-tools" role="status" hidden>No tool matches that search.</p>
   </main>
+
   <script src="./assets/toolkit/tool.js"></script>
+  <script src="./assets/index.js"></script>
 </body>
 </html>
