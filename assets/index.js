@@ -10,7 +10,8 @@
 
     cards.forEach(function (card) {
       var text = (card.textContent + " " + card.getAttribute("data-keywords")).toLowerCase();
-      var matches = words.every(function (word) {
+      var searchable = words.length > 0 || !card.hasAttribute("data-search-only");
+      var matches = searchable && words.every(function (word) {
         return text.includes(word);
       });
 

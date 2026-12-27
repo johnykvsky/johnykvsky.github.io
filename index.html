@@ -29,7 +29,7 @@
   </header>
 
   <main class="app">
-    <input id="toolSearch" class="tool-search" type="search" placeholder="Find a tool" aria-label="Find a tool" autocomplete="off">
+    <input id="toolSearch" class="tool-search" type="search" placeholder="Find a tool or app" aria-label="Find a tool or app" autocomplete="off">
 
     <section class="tools-grid" aria-label="Available tools">
       <article class="tool-card" data-keywords="lint pretty print beautify parser validator">
@@ -68,13 +68,80 @@
         <p>Unix time to dates and back, in any time zone.</p>
       </article>
 
-      <article class="tool-card wide-card" data-keywords="linux desktop egui file manager paint image markdown notes editor subtitles music disk download cherrust disker imge mdv midrust paintrust rget rustbeef srtrust subeditor subnotepad wincom">
+      <article class="tool-card wide-card" data-keywords="linux desktop egui">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3zM3 9h18M7 13l2 1.5L7 16M12 16h4"/></svg>
         <h2><a href="./apps/">Rust apps for Linux</a></h2>
         <p>File managers, editors, a music player and more. Small, fast and open source.</p>
       </article>
+
+      <!-- Rust apps from apps/index.html, shown only in search results -->
+      <article class="tool-card" data-keywords="file manager" data-search-only hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3zM3 9h18M7 13l2 1.5L7 16M12 16h4"/></svg>
+        <h2><a href="https://github.com/johnykvsky/wincom">wincom</a></h2>
+        <p>Two-panel file manager, inspired by Total Commander and Double Commander.</p>
+      </article>
+
+      <article class="tool-card" data-keywords="image drawing editor" data-search-only hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3zM3 9h18M7 13l2 1.5L7 16M12 16h4"/></svg>
+        <h2><a href="https://github.com/johnykvsky/paintrust">Paintrust</a></h2>
+        <p>Small, fast paint app with layers, selections, shapes and colour adjustments.</p>
+      </article>
+
+      <article class="tool-card" data-keywords="md reader" data-search-only hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3zM3 9h18M7 13l2 1.5L7 16M12 16h4"/></svg>
+        <h2><a href="https://github.com/johnykvsky/mdv">mdv</a></h2>
+        <p>Distraction-free Markdown viewer that reloads when the file changes. No browser engine inside.</p>
+      </article>
+
+      <article class="tool-card" data-keywords="photo picture editor" data-search-only hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3zM3 9h18M7 13l2 1.5L7 16M12 16h4"/></svg>
+        <h2><a href="https://github.com/johnykvsky/imge">imge</a></h2>
+        <p>Image viewer for quick edits: crop, resize, rotate, flip, and paste from the clipboard. Inspired by IrfanView.</p>
+      </article>
+
+      <article class="tool-card" data-keywords="tui midnight commander" data-search-only hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3zM3 9h18M7 13l2 1.5L7 16M12 16h4"/></svg>
+        <h2><a href="https://github.com/johnykvsky/midrust">midrust</a></h2>
+        <p>Single-panel file manager for the terminal, with bookmarks, a built-in viewer and colour themes.</p>
+      </article>
+
+      <article class="tool-card" data-keywords="editor" data-search-only hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3zM3 9h18M7 13l2 1.5L7 16M12 16h4"/></svg>
+        <h2><a href="https://github.com/johnykvsky/cherrust">cherrust</a></h2>
+        <p>Notes in a tree, kept as plain text, Markdown or JSON. Inspired by CherryTree.</p>
+      </article>
+
+      <article class="tool-card" data-keywords="subeditor" data-search-only hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3zM3 9h18M7 13l2 1.5L7 16M12 16h4"/></svg>
+        <h2><a href="https://github.com/johnykvsky/subeditor">subnotepad</a></h2>
+        <p>Text editor for viewing files, logs and configs and making quick edits. Inspired by Sublime Text and Notepad++.</p>
+      </article>
+
+      <article class="tool-card" data-keywords="srt subtitles video" data-search-only hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3zM3 9h18M7 13l2 1.5L7 16M12 16h4"/></svg>
+        <h2><a href="https://github.com/johnykvsky/srtrust">srtrust</a></h2>
+        <p>Fixes subtitle timing and encoding, and manages audio tracks in videos without re-encoding. Window or command line.</p>
+      </article>
+
+      <article class="tool-card" data-keywords="audio mp3 flac" data-search-only hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3zM3 9h18M7 13l2 1.5L7 16M12 16h4"/></svg>
+        <h2><a href="https://github.com/johnykvsky/rustbeef">rustbeef</a></h2>
+        <p>Music player for local files, with bit-perfect and gapless playback.</p>
+      </article>
+
+      <article class="tool-card" data-keywords="disk" data-search-only hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3zM3 9h18M7 13l2 1.5L7 16M12 16h4"/></svg>
+        <h2><a href="https://github.com/johnykvsky/disker">Disker</a></h2>
+        <p>Mounts, safely unplugs and erases USB drives, and writes ISO images to them.</p>
+      </article>
+
+      <article class="tool-card" data-keywords="downloader wget" data-search-only hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3zM3 9h18M7 13l2 1.5L7 16M12 16h4"/></svg>
+        <h2><a href="https://github.com/johnykvsky/rget">rget</a></h2>
+        <p>Download manager that uses several connections and resumes after crashes and reboots.</p>
+      </article>
     </section>
-    <p id="noTools" class="no-tools" role="status" hidden>No tool matches that search.</p>
+    <p id="noTools" class="no-tools" role="status" hidden>No tool or app matches that search.</p>
   </main>
 
   <script src="./assets/toolkit/tool.js"></script>

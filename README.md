@@ -40,6 +40,8 @@ Shared code is in `assets/toolkit/`: `tool.css`, `tool.js` (navigation, theme, c
 
 When adding a tool, add it to `index.html`, to the list in `assets/toolkit/tool.js`, and to `PAGES` in `sw.js`. Files that are not listed in `sw.js` are not available offline.
 
+When adding a Rust app, add it to `apps/index.html` and, as a `data-search-only` card, to `index.html`, so the search finds it.
+
 Run the tests, which load each tool's real page and scripts into a small fake DOM:
 
 ```sh

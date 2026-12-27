@@ -145,6 +145,41 @@ test("pages load shared assets and have no inline code the CSP would block", () 
   });
 });
 
+test("main page search finds single Rust apps and hides them otherwise", async () => {
+  const html = read("index.html");
+  const cards = [...html.matchAll(/<article class="tool-card[^"]*"([^>]*)>([\s\S]*?)<\/article>/g)].map(([, attributes, body]) => {
+    const card = makeElement();
+    card.innerHTML = body;
+    card.name = body.match(/<a [^>]*>([^<]+)</)[1];
+    card.hidden = /\shidden\b/.test(attributes);
+    card.setAttribute("data-keywords", attributes.match(/data-keywords="([^"]*)"/)[1]);
+    card.hasAttribute = (name) => attributes.includes(name);
+    return card;
+  });
+  const elements = { toolSearch: makeElement("toolSearch"), noTools: makeElement("noTools") };
+  const visible = () => cards.filter((card) => !card.hidden).map((card) => card.name);
+  const initial = visible();
+
+  vm.runInNewContext(read("assets/index.js"), {
+    ToolKit: { $: (id) => elements[id] },
+    document: { querySelectorAll: () => cards }
+  });
+
+  const links = (page) => [...page.matchAll(/<h2>(<a href="https:[^<]+<\/a>)<\/h2>/g)].map(([, link]) => link);
+  assert.deepStrictEqual(links(html), links(read("apps/index.html")), "main index must list the same apps as the apps page");
+  assert.strictEqual(initial.length, toolPages.length + 1);
+
+  await enter(elements.toolSearch, "com");
+  assert(visible().includes("wincom"));
+  await enter(elements.toolSearch, "WinCom");
+  assert.deepStrictEqual(visible(), ["wincom"]);
+  await enter(elements.toolSearch, "nothing-like-this");
+  assert.deepStrictEqual(visible(), []);
+  assert.strictEqual(elements.noTools.hidden, false);
+  await enter(elements.toolSearch, "");
+  assert.deepStrictEqual(visible(), initial);
+});
+
 test("every offline file exists and every page asset is available offline", () => {
   const context = { self: { location: { href: "https://example.test/sw.js" }, addEventListener() {} }, URL };
   vm.createContext(context);
