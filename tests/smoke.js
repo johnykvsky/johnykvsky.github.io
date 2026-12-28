@@ -132,7 +132,7 @@ test("pages load shared assets and have no inline code the CSP would block", () 
     assert(html.includes('id="themeToggle"'), `${file} must include the theme toggle`);
 
     for (const [, url] of html.matchAll(/(?:href|src)="(\.[^"]*)"/g)) {
-      const target = path.join(path.dirname(file), url);
+      const target = path.join(path.dirname(file), url.replace(/\?.*$/, ""));
       assert(exists(target.endsWith("/") ? `${target}index.html` : target), `${file} links to missing ${url}`);
     }
   });
@@ -188,7 +188,7 @@ test("every offline file exists and every page asset is available offline", () =
   known.forEach((file) => assert(exists(file === "" || file.endsWith("/") ? `${file}index.html` : file), `missing ${file}`));
   pages.forEach((page) => {
     for (const [, url] of read(page).matchAll(/<(?:script|link)[^>]*(?:src|href)="([^"]+)"/g)) {
-      assert(known.includes(path.join(path.dirname(page), url)), `${page} asset is not offline: ${url}`);
+      assert(known.includes(path.join(path.dirname(page), url.replace(/\?.*$/, ""))), `${page} asset is not offline: ${url}`);
     }
   });
 });
