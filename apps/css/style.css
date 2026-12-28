@@ -68,15 +68,21 @@
   outline-offset: -2px;
 }
 
-/* Above the card link, so the badge opens the CI runs */
-.ci-badge {
+.app-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.4rem;
+}
+
+/* Above the card link, so the badges open the releases and the CI runs */
+.app-badge {
   position: relative;
   z-index: 1;
   color: var(--muted);
   font-size: 0.8rem;
 }
 
-.ci-badge img {
+.app-badge img {
   display: block;
 }
 

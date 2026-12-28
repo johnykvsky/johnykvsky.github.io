@@ -13,7 +13,7 @@ Demo: [https://johnykvsky.github.io][link-demo]
 - **UUID Generator**: generate up to 1000 UUID v4 or v7 values at once, and inspect UUID v1-8, nil, and max values.
 - **Timestamp Converter**: convert Unix seconds, milliseconds, microseconds, and nanoseconds to dates and back, in any time zone.
 
-The site also has a page about [Rust apps for Linux](apps/index.html). Its screenshots are not stored for offline use. The CI badges are loaded live from GitHub and show the latest run on `main`.
+The site also has a page about [Rust apps for Linux](apps/index.html). Its screenshots are not stored for offline use. The CI badges are loaded live from GitHub and show the latest run on `main`. The version badges are loaded live from shields.io and show the latest GitHub release.
 
 ## Design Goals
 
@@ -40,7 +40,7 @@ Shared code is in `assets/toolkit/`: `tool.css`, `tool.js` (navigation, theme, c
 
 When adding a tool, add it to `index.html`, to the list in `assets/toolkit/tool.js`, and to `PAGES` in `sw.js`. Files that are not listed in `sw.js` are not available offline.
 
-When adding a Rust app, add it to `apps/index.html` and, as a `data-search-only` card, to `index.html`, so the search finds it. Its CI badge expects a `ci.yml` workflow and a `main` branch.
+When adding a Rust app, add it to `apps/index.html` and, as a `data-search-only` card, to `index.html`, so the search finds it. Its CI badge expects a `ci.yml` workflow and a `main` branch, and its version badge expects a published GitHub release.
 
 Run the tests, which load each tool's real page and scripts into a small fake DOM:
 
